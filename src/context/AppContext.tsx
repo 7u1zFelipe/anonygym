@@ -1,0 +1,698 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { AccessibilityInfo, AppState, AppStateStatus } from 'react-native';
+import { AudioPlayer, createAudioPlayer } from 'expo-audio';
+import * as Haptics from 'expo-haptics';
+import { getExerciseById } from '../data/exercises';
+import { toLocalDateKey } from '../services/dateUtils';
+import {
+  cancelScheduledNotification,
+  getNotificationPermissionGranted,
+  requestNotificationPermission,
+  scheduleRestNotification,
+} from '../services/notifications';
+import {
+  adjustRestTimer,
+  createIdleRestTimer,
+  formatMMSS,
+  getRemainingSeconds,
+  markRestTimerFinished,
+  pauseRestTimer,
+  resetRestTimer,
+  resumeRestTimer,
+  startRestTimer,
+} from '../services/restTimer';
+import { DEFAULT_SETTINGS, storage } from '../services/storage';
+import {
+  generateWeeklyPlan,
+  recalculateDayEstimatedMinutes,
+} from '../services/workoutGenerator';
+import { colors } from '../theme/tokens';
+import {
+  ActiveWorkoutSession,
+  AppSettings,
+  DayPlan,
+  ExerciseExecutionSnapshot,
+  RestTimerState,
+  UserProfile,
+  WeeklyPlan,
+  WeightEntry,
+  WorkoutHistoryEntry,
+} from '../types';
+
+const REST_DONE_SOUND = require('../../assets/sounds/rest-done.wav');
+
+interface AppContextValue {
+  isHydrated: boolean;
+  profile: UserProfile | null;
+  weeklyPlan: WeeklyPlan | null;
+  history: WorkoutHistoryEntry[];
+  weights: WeightEntry[];
+  activeSession: ActiveWorkoutSession | null;
+  settings: AppSettings;
+  themeColors: (typeof colors)['dark'];
+  notificationGranted: boolean;
+  restTimer: RestTimerState;
+  restRemainingSec: number;
+
+  // Actions
+  completeOnboarding: (profileData: Omit<UserProfile, 'onboardingCompleted' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updateProfileAndRegenerate: (
+    profileData: Omit<UserProfile, 'onboardingCompleted' | 'createdAt' | 'updatedAt'>,
+    discardInProgress?: boolean
+  ) => Promise<void>;
+  regenerateWeek: () => Promise<void>;
+  startOrResumeWorkout: (
+    dayPlan: DayPlan,
+    dateKey?: string,
+    forceReplace?: boolean
+  ) => Promise<void>;
+  toggleSetCompleted: (exerciseIndex: number, setIndex: number) => void;
+  setCurrentExerciseIndex: (index: number) => void;
+  substituteExercise: (
+    exerciseIndex: number,
+    newExerciseId: string,
+    scope: 'today' | 'week'
+  ) => Promise<void>;
+  finishWorkout: (effortRating?: 'facil' | 'moderado' | 'intenso') => Promise<WorkoutHistoryEntry | null>;
+  discardActiveSession: () => Promise<void>;
+  addWeightEntry: (weightKg: number, dateKey?: string) => Promise<void>;
+  deleteWeightEntry: (id: string) => Promise<void>;
+  updateSettings: (partial: Partial<AppSettings>) => Promise<void>;
+  requestNotifications: () => Promise<boolean>;
+  resetAllData: () => Promise<void>;
+
+  // Rest Timer Actions
+  startRest: (customSec?: number, exerciseName?: string) => Promise<void>;
+  pauseRest: () => Promise<void>;
+  resumeRest: () => Promise<void>;
+  adjustRest: (deltaSec: number) => Promise<void>;
+  resetRest: (autoStart?: boolean) => Promise<void>;
+  skipRest: () => Promise<void>;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [isHydrated, setIsHydrated] = useState(false);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [weeklyPlan, setWeeklyPlan] = useState<WeeklyPlan | null>(null);
+  const [history, setHistory] = useState<WorkoutHistoryEntry[]>([]);
+  const [weights, setWeights] = useState<WeightEntry[]>([]);
+  const [activeSession, setActiveSession] = useState<ActiveWorkoutSession | null>(null);
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [notificationGranted, setNotificationGranted] = useState(false);
+  const [restTimer, setRestTimer] = useState<RestTimerState>(
+    createIdleRestTimer(DEFAULT_SETTINGS.defaultRestSec)
+  );
+  const [restRemainingSec, setRestRemainingSec] = useState<number>(DEFAULT_SETTINGS.defaultRestSec);
+
+  const playerRef = useRef<AudioPlayer | null>(null);
+  const announcedTenSecRef = useRef<boolean>(false);
+  const restTimerRef = useRef<RestTimerState>(restTimer);
+  const settingsRef = useRef<AppSettings>(settings);
+
+  useEffect(() => {
+    restTimerRef.current = restTimer;
+  }, [restTimer]);
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+
+  // Initialize audio player once
+  useEffect(() => {
+    try {
+      playerRef.current = createAudioPlayer(REST_DONE_SOUND);
+    } catch (error) {
+      console.warn('[audio] Failed to initialize player:', error);
+    }
+    return () => {
+      try {
+        playerRef.current?.release();
+      } catch {
+        // ignore cleanup error
+      }
+      playerRef.current = null;
+    };
+  }, []);
+
+  const triggerRestCompleteFeedback = useCallback(async () => {
+    const currentSettings = settingsRef.current;
+    if (currentSettings.soundEnabled && playerRef.current) {
+      try {
+        await playerRef.current.seekTo(0);
+        playerRef.current.play();
+      } catch (error) {
+        console.warn('[audio] Failed to play alert sound:', error);
+      }
+    }
+    if (currentSettings.hapticsEnabled) {
+      try {
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch {
+        // ignore haptics error on unsupported devices
+      }
+    }
+    AccessibilityInfo.announceForAccessibility('Descanso finalizado. Hora da próxima série.');
+  }, []);
+
+  // Hydrate persisted state on mount
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      const [data, notifGranted] = await Promise.all([
+        storage.loadAll(),
+        getNotificationPermissionGranted(),
+      ]);
+      if (!mounted) return;
+
+      setProfile(data.profile);
+      setWeeklyPlan(data.weeklyPlan);
+      setHistory(data.history);
+      setWeights(data.weights);
+      setActiveSession(data.activeSession);
+      setSettings(data.settings);
+      setNotificationGranted(notifGranted);
+
+      if (data.restTimer) {
+        const rem = getRemainingSeconds(data.restTimer, Date.now());
+        if (data.restTimer.status === 'running' && rem <= 0) {
+          const finished = markRestTimerFinished(data.restTimer);
+          setRestTimer(finished);
+          setRestRemainingSec(0);
+          storage.saveRestTimer(finished);
+        } else {
+          setRestTimer(data.restTimer);
+          setRestRemainingSec(rem);
+        }
+      } else {
+        const idle = createIdleRestTimer(data.settings.defaultRestSec);
+        setRestTimer(idle);
+        setRestRemainingSec(idle.defaultDurationSec);
+      }
+
+      setIsHydrated(true);
+    })();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Sync timer tick in foreground & immediately on AppState return from background
+  const syncTimerNow = useCallback(async () => {
+    const current = restTimerRef.current;
+    if (current.status !== 'running') {
+      setRestRemainingSec(getRemainingSeconds(current, Date.now()));
+      return;
+    }
+
+    const remaining = getRemainingSeconds(current, Date.now());
+    setRestRemainingSec(remaining);
+
+    if (remaining === 10 && !announcedTenSecRef.current) {
+      announcedTenSecRef.current = true;
+      AccessibilityInfo.announceForAccessibility('10 segundos restantes.');
+    }
+
+    if (remaining <= 0) {
+      announcedTenSecRef.current = false;
+      const notifId = current.notificationId;
+      const finished = markRestTimerFinished(current);
+      setRestTimer(finished);
+      setRestRemainingSec(0);
+      await storage.saveRestTimer(finished);
+      if (notifId) {
+        await cancelScheduledNotification(notifId);
+      }
+      await triggerRestCompleteFeedback();
+    }
+  }, [triggerRestCompleteFeedback]);
+
+  useEffect(() => {
+    if (restTimer.status !== 'running') {
+      return;
+    }
+
+    const interval = setInterval(() => {
+      syncTimerNow();
+    }, 250);
+
+    return () => clearInterval(interval);
+  }, [restTimer.status, restTimer.restEndAtMs, syncTimerNow]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState: AppStateStatus) => {
+      if (nextState === 'active') {
+        syncTimerNow();
+        getNotificationPermissionGranted().then(setNotificationGranted);
+      }
+    });
+    return () => sub.remove();
+  }, [syncTimerNow]);
+
+  const persistTimerAndNotify = useCallback(
+    async (next: RestTimerState, scheduleNotif: boolean) => {
+      if (restTimerRef.current.notificationId) {
+        await cancelScheduledNotification(restTimerRef.current.notificationId);
+      }
+      let finalState = next;
+      if (scheduleNotif && next.status === 'running' && next.restEndAtMs && settingsRef.current.notificationsEnabled) {
+        const notifId = await scheduleRestNotification(next.restEndAtMs, next.exerciseName);
+        finalState = { ...next, notificationId: notifId };
+      }
+      setRestTimer(finalState);
+      setRestRemainingSec(getRemainingSeconds(finalState, Date.now()));
+      await storage.saveRestTimer(finalState);
+    },
+    []
+  );
+
+  const startRest = useCallback(
+    async (customSec?: number, exerciseName?: string) => {
+      announcedTenSecRef.current = false;
+      const baseDefault = settingsRef.current.defaultRestSec;
+      const next = startRestTimer(baseDefault, Date.now(), exerciseName, customSec);
+      await persistTimerAndNotify(next, true);
+      const sec = customSec ?? baseDefault;
+      AccessibilityInfo.announceForAccessibility(`Descanso iniciado: ${sec} segundos.`);
+    },
+    [persistTimerAndNotify]
+  );
+
+  const pauseRest = useCallback(async () => {
+    const next = pauseRestTimer(restTimerRef.current, Date.now());
+    await persistTimerAndNotify(next, false);
+    const rem = getRemainingSeconds(next, Date.now());
+    AccessibilityInfo.announceForAccessibility(`Descanso pausado em ${rem} segundos.`);
+  }, [persistTimerAndNotify]);
+
+  const resumeRest = useCallback(async () => {
+    const next = resumeRestTimer(restTimerRef.current, Date.now());
+    await persistTimerAndNotify(next, next.status === 'running');
+    AccessibilityInfo.announceForAccessibility('Descanso retomado.');
+  }, [persistTimerAndNotify]);
+
+  const adjustRest = useCallback(
+    async (deltaSec: number) => {
+      const next = adjustRestTimer(restTimerRef.current, deltaSec, Date.now());
+      if (next.status === 'finished') {
+        await persistTimerAndNotify(next, false);
+        await triggerRestCompleteFeedback();
+        return;
+      }
+      await persistTimerAndNotify(next, next.status === 'running');
+      const rem = getRemainingSeconds(next, Date.now());
+      AccessibilityInfo.announceForAccessibility(`Tempo ajustado para ${formatMMSS(rem)}.`);
+    },
+    [persistTimerAndNotify, triggerRestCompleteFeedback]
+  );
+
+  const resetRest = useCallback(
+    async (autoStart: boolean = false) => {
+      announcedTenSecRef.current = false;
+      const next = resetRestTimer(restTimerRef.current, autoStart, Date.now());
+      await persistTimerAndNotify(next, autoStart);
+    },
+    [persistTimerAndNotify]
+  );
+
+  const skipRest = useCallback(async () => {
+    announcedTenSecRef.current = false;
+    const next = createIdleRestTimer(settingsRef.current.defaultRestSec);
+    await persistTimerAndNotify(next, false);
+  }, [persistTimerAndNotify]);
+
+  const completeOnboarding = useCallback(
+    async (profileData: Omit<UserProfile, 'onboardingCompleted' | 'createdAt' | 'updatedAt'>) => {
+      const nowIso = new Date().toISOString();
+      const newProfile: UserProfile = {
+        ...profileData,
+        onboardingCompleted: true,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      const plan = generateWeeklyPlan(newProfile, 1, settingsRef.current.defaultRestSec);
+      const initialWeight: WeightEntry = {
+        id: `w-${Date.now()}`,
+        dateKey: toLocalDateKey(),
+        weightKg: newProfile.weightKg,
+        recordedAt: nowIso,
+      };
+
+      setProfile(newProfile);
+      setWeeklyPlan(plan);
+      setWeights([initialWeight]);
+
+      await Promise.all([
+        storage.saveProfile(newProfile),
+        storage.saveWeeklyPlan(plan),
+        storage.saveWeights([initialWeight]),
+      ]);
+    },
+    []
+  );
+
+  const updateProfileAndRegenerate = useCallback(
+    async (
+      profileData: Omit<UserProfile, 'onboardingCompleted' | 'createdAt' | 'updatedAt'>,
+      discardInProgress: boolean = false
+    ) => {
+      const nowIso = new Date().toISOString();
+      const updatedProfile: UserProfile = {
+        ...profileData,
+        onboardingCompleted: true,
+        createdAt: profile?.createdAt ?? nowIso,
+        updatedAt: nowIso,
+      };
+      const nextWeekNum = (weeklyPlan?.weekNumber ?? 0) + 1;
+      const newPlan = generateWeeklyPlan(updatedProfile, nextWeekNum, settingsRef.current.defaultRestSec);
+
+      setProfile(updatedProfile);
+      setWeeklyPlan(newPlan);
+
+      const writes: Promise<unknown>[] = [
+        storage.saveProfile(updatedProfile),
+        storage.saveWeeklyPlan(newPlan),
+      ];
+      if (discardInProgress) {
+        setActiveSession(null);
+        writes.push(storage.saveActiveSession(null));
+      }
+      await Promise.all(writes);
+    },
+    [profile, weeklyPlan]
+  );
+
+  const regenerateWeek = useCallback(async () => {
+    if (!profile) return;
+    const nextWeekNum = (weeklyPlan?.weekNumber ?? 0) + 1;
+    const newPlan = generateWeeklyPlan(profile, nextWeekNum, settingsRef.current.defaultRestSec);
+    setWeeklyPlan(newPlan);
+    await storage.saveWeeklyPlan(newPlan);
+  }, [profile, weeklyPlan]);
+
+  const startOrResumeWorkout = useCallback(
+    async (
+      dayPlan: DayPlan,
+      dateKey: string = toLocalDateKey(),
+      forceReplace: boolean = false
+    ) => {
+      if (
+        !forceReplace &&
+        activeSession &&
+        activeSession.dateKey === dateKey &&
+        activeSession.dayOfWeek === dayPlan.dayOfWeek
+      ) {
+        return;
+      }
+      if (activeSession && activeSession.dateKey === dateKey) {
+        await skipRest();
+      }
+      const session: ActiveWorkoutSession = {
+        dateKey,
+        dayOfWeek: dayPlan.dayOfWeek,
+        title: dayPlan.title,
+        muscleGroups: dayPlan.muscleGroups,
+        startedAtMs: Date.now(),
+        currentExerciseIndex: 0,
+        exercises: dayPlan.exercises,
+        completedSetsByExercise: {},
+      };
+      setActiveSession(session);
+      await storage.saveActiveSession(session);
+    },
+    [activeSession, skipRest]
+  );
+
+  const toggleSetCompleted = useCallback((exerciseIndex: number, setIndex: number) => {
+    setActiveSession((prev) => {
+      if (!prev) return prev;
+      const currentSets = prev.completedSetsByExercise[exerciseIndex] ?? [];
+      const exists = currentSets.includes(setIndex);
+      const nextSets = exists
+        ? currentSets.filter((s) => s !== setIndex)
+        : [...currentSets, setIndex].sort((a, b) => a - b);
+
+      const updated: ActiveWorkoutSession = {
+        ...prev,
+        completedSetsByExercise: {
+          ...prev.completedSetsByExercise,
+          [exerciseIndex]: nextSets,
+        },
+      };
+      storage.saveActiveSession(updated);
+      return updated;
+    });
+  }, []);
+
+  const setCurrentExerciseIndex = useCallback((index: number) => {
+    setActiveSession((prev) => {
+      if (!prev) return prev;
+      const bounded = Math.max(0, Math.min(index, prev.exercises.length - 1));
+      const updated = { ...prev, currentExerciseIndex: bounded };
+      storage.saveActiveSession(updated);
+      return updated;
+    });
+  }, []);
+
+  const substituteExercise = useCallback(
+    async (exerciseIndex: number, newExerciseId: string, scope: 'today' | 'week') => {
+      const newEx = getExerciseById(newExerciseId);
+      if (!newEx) return;
+
+      if (activeSession) {
+        const updatedExercises = activeSession.exercises.map((item, idx) => {
+          if (idx !== exerciseIndex) return item;
+          return {
+            ...item,
+            exerciseId: newEx.id,
+            isTimeBased: newEx.isTimeBased,
+            reps: newEx.isTimeBased ? 1 : newEx.defaultReps,
+            durationSec: newEx.defaultDurationSec,
+            replacedFromId: item.exerciseId,
+          };
+        });
+        const updatedSession: ActiveWorkoutSession = {
+          ...activeSession,
+          exercises: updatedExercises,
+          completedSetsByExercise: {
+            ...activeSession.completedSetsByExercise,
+            [exerciseIndex]: [],
+          },
+        };
+        setActiveSession(updatedSession);
+        await storage.saveActiveSession(updatedSession);
+      }
+
+      if (scope === 'week' && weeklyPlan && activeSession) {
+        const updatedDays = weeklyPlan.days.map((day) => {
+          if (day.dayOfWeek !== activeSession.dayOfWeek) return day;
+          const nextExercises = day.exercises.map((item, idx) => {
+            if (idx !== exerciseIndex) return item;
+            return {
+              ...item,
+              exerciseId: newEx.id,
+              isTimeBased: newEx.isTimeBased,
+              reps: newEx.isTimeBased ? 1 : newEx.defaultReps,
+              durationSec: newEx.defaultDurationSec,
+              replacedFromId: item.exerciseId,
+            };
+          });
+          return {
+            ...day,
+            exercises: nextExercises,
+            estimatedMinutes: recalculateDayEstimatedMinutes(nextExercises),
+          };
+        });
+        const nextPlan: WeeklyPlan = { ...weeklyPlan, days: updatedDays };
+        setWeeklyPlan(nextPlan);
+        await storage.saveWeeklyPlan(nextPlan);
+      }
+    },
+    [activeSession, weeklyPlan]
+  );
+
+  const finishWorkout = useCallback(
+    async (effortRating?: 'facil' | 'moderado' | 'intenso'): Promise<WorkoutHistoryEntry | null> => {
+      if (!activeSession) return null;
+
+      const durationSec = Math.max(1, Math.round((Date.now() - activeSession.startedAtMs) / 1000));
+      let totalSets = 0;
+      let completedSets = 0;
+
+      const snapshots: ExerciseExecutionSnapshot[] = activeSession.exercises.map((planned, idx) => {
+        const ex = getExerciseById(planned.exerciseId);
+        const doneIndices = activeSession.completedSetsByExercise[idx] ?? [];
+        totalSets += planned.sets;
+        completedSets += doneIndices.length;
+        return {
+          exerciseId: planned.exerciseId,
+          exerciseName: ex?.name ?? planned.exerciseId,
+          primaryMuscle: ex?.primaryMuscle ?? 'Condicionamento',
+          setsTotal: planned.sets,
+          setsCompleted: doneIndices.length,
+          reps: planned.reps,
+          durationSec: planned.durationSec,
+          isTimeBased: planned.isTimeBased,
+          completedSetIndices: doneIndices,
+        };
+      });
+
+      const entry: WorkoutHistoryEntry = {
+        id: `wh-${Date.now()}`,
+        dateKey: activeSession.dateKey,
+        dayOfWeek: activeSession.dayOfWeek,
+        title: activeSession.title,
+        muscleGroups: activeSession.muscleGroups,
+        durationSec,
+        status: completedSets >= totalSets ? 'completed' : 'partial',
+        effortRating,
+        exercises: snapshots,
+        completedAt: new Date().toISOString(),
+      };
+
+      // Replace if same dateKey already exists, otherwise prepend
+      const filteredHistory = history.filter((h) => h.dateKey !== entry.dateKey);
+      const nextHistory = [entry, ...filteredHistory];
+
+      setHistory(nextHistory);
+      setActiveSession(null);
+      await skipRest();
+      await Promise.all([
+        storage.saveHistory(nextHistory),
+        storage.saveActiveSession(null),
+      ]);
+
+      return entry;
+    },
+    [activeSession, history, skipRest]
+  );
+
+  const discardActiveSession = useCallback(async () => {
+    setActiveSession(null);
+    await skipRest();
+    await storage.saveActiveSession(null);
+  }, [skipRest]);
+
+  const addWeightEntry = useCallback(
+    async (weightKg: number, dateKey: string = toLocalDateKey()) => {
+      const entry: WeightEntry = {
+        id: `w-${Date.now()}`,
+        dateKey,
+        weightKg: Number(weightKg.toFixed(1)),
+        recordedAt: new Date().toISOString(),
+      };
+      const nextWeights = [...weights, entry].sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+      setWeights(nextWeights);
+      await storage.saveWeights(nextWeights);
+
+      if (profile) {
+        const updatedProfile = {
+          ...profile,
+          weightKg: entry.weightKg,
+          updatedAt: new Date().toISOString(),
+        };
+        setProfile(updatedProfile);
+        await storage.saveProfile(updatedProfile);
+      }
+    },
+    [weights, profile]
+  );
+
+  const deleteWeightEntry = useCallback(
+    async (id: string) => {
+      const nextWeights = weights.filter((w) => w.id !== id);
+      setWeights(nextWeights);
+      await storage.saveWeights(nextWeights);
+    },
+    [weights]
+  );
+
+  const updateSettings = useCallback(
+    async (partial: Partial<AppSettings>) => {
+      const next = { ...settingsRef.current, ...partial };
+      setSettings(next);
+      await storage.saveSettings(next);
+
+      if (partial.defaultRestSec !== undefined && restTimerRef.current.status === 'idle') {
+        const idle = createIdleRestTimer(partial.defaultRestSec);
+        setRestTimer(idle);
+        setRestRemainingSec(idle.defaultDurationSec);
+        await storage.saveRestTimer(idle);
+      }
+    },
+    []
+  );
+
+  const requestNotifications = useCallback(async () => {
+    const granted = await requestNotificationPermission();
+    setNotificationGranted(granted);
+    return granted;
+  }, []);
+
+  const resetAllData = useCallback(async () => {
+    await skipRest();
+    await storage.clearAll();
+    setProfile(null);
+    setWeeklyPlan(null);
+    setHistory([]);
+    setWeights([]);
+    setActiveSession(null);
+    setSettings(DEFAULT_SETTINGS);
+  }, [skipRest]);
+
+  const themeColors = useMemo(() => colors[settings.theme], [settings.theme]);
+
+  const value: AppContextValue = {
+    isHydrated,
+    profile,
+    weeklyPlan,
+    history,
+    weights,
+    activeSession,
+    settings,
+    themeColors,
+    notificationGranted,
+    restTimer,
+    restRemainingSec,
+    completeOnboarding,
+    updateProfileAndRegenerate,
+    regenerateWeek,
+    startOrResumeWorkout,
+    toggleSetCompleted,
+    setCurrentExerciseIndex,
+    substituteExercise,
+    finishWorkout,
+    discardActiveSession,
+    addWeightEntry,
+    deleteWeightEntry,
+    updateSettings,
+    requestNotifications,
+    resetAllData,
+    startRest,
+    pauseRest,
+    resumeRest,
+    adjustRest,
+    resetRest,
+    skipRest,
+  };
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+};
+
+export function useApp(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) {
+    throw new Error('useApp must be used inside AppProvider');
+  }
+  return ctx;
+}
