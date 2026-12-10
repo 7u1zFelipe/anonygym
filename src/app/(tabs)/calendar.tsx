@@ -108,6 +108,7 @@ export default function CalendarScreen() {
           <View style={styles.monthHeader}>
             <MotionPressable
               preset="iconAction"
+              sound="click"
               haptic="selection"
               borderRadius={radii.md}
               onPress={() => changeMonth(-1)}
@@ -130,6 +131,7 @@ export default function CalendarScreen() {
 
             <MotionPressable
               preset="iconAction"
+              sound="click"
               haptic="selection"
               borderRadius={radii.md}
               onPress={() => changeMonth(1)}
@@ -194,9 +196,9 @@ export default function CalendarScreen() {
               }
 
               if (isSelected) {
-                bgColor = themeColors.primary;
+                bgColor = themeColors.surfaceAccent;
                 borderColor = themeColors.primary;
-                textColor = themeColors.primaryContrast;
+                textColor = themeColors.primary;
               }
 
               return (
@@ -211,7 +213,7 @@ export default function CalendarScreen() {
                       {
                         backgroundColor: bgColor,
                         borderColor,
-                        borderWidth: isToday || isSelected ? borders.focus : 0,
+                        borderWidth: isSelected ? 2 : isToday ? borders.thin : 0,
                       },
                     ]}
                     accessibilityRole="button"
@@ -238,17 +240,13 @@ export default function CalendarScreen() {
                       {cell.day}
                     </Text>
 
-                    {/* Micro status dot/dash */}
+                    {/* Micro status dot/dash — always preserves real semantic status color */}
                     <View style={styles.indicatorSlot}>
                       {status === 'completed' && (
                         <View
                           style={[
                             styles.cellDot,
-                            {
-                              backgroundColor: isSelected
-                                ? themeColors.primaryContrast
-                                : themeColors.success,
-                            },
+                            { backgroundColor: themeColors.success },
                           ]}
                         />
                       )}
@@ -256,11 +254,7 @@ export default function CalendarScreen() {
                         <View
                           style={[
                             styles.cellDot,
-                            {
-                              backgroundColor: isSelected
-                                ? themeColors.primaryContrast
-                                : themeColors.danger,
-                            },
+                            { backgroundColor: themeColors.danger },
                           ]}
                         />
                       )}
@@ -268,11 +262,7 @@ export default function CalendarScreen() {
                         <View
                           style={[
                             styles.cellDash,
-                            {
-                              backgroundColor: isSelected
-                                ? themeColors.primaryContrast
-                                : themeColors.restDay,
-                            },
+                            { backgroundColor: themeColors.restDay },
                           ]}
                         />
                       )}
@@ -480,13 +470,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cellDot: {
-    width: 5,
-    height: 5,
+    width: 6,
+    height: 6,
     borderRadius: radii.pill,
   },
   cellDash: {
-    width: 7,
-    height: 2,
+    width: 8,
+    height: 2.5,
     borderRadius: radii.pill,
   },
   legendRow: {

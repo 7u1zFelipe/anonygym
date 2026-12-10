@@ -78,7 +78,7 @@ interface AppContextValue {
   isCheckingUpdate: boolean;
 
   // Actions
-  playUiSound: (kind?: UiSoundKind) => void;
+  playUiSound: (kind?: UiSoundKind, force?: boolean) => void;
   checkUpdates: (manual?: boolean) => Promise<UpdateCheckResult>;
   dismissUpdateModal: () => Promise<void>;
   openUpdateModal: () => void;
@@ -143,7 +143,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const autoCheckedRef = useRef(false);
 
   const playerRef = useRef<AudioPlayer | null>(null);
-  const uiClickPlayerRef = useRef<AudioPlayer | null>(null);
+  const uiClickPoolRef = useRef<AudioPlayer[]>([]);
+  const uiClickCursorRef = useRef<number>(0);
   const setCheckPlayerRef = useRef<AudioPlayer | null>(null);
   const announcedTenSecRef = useRef<boolean>(false);
   const restTimerRef = useRef<RestTimerState>(restTimer);
@@ -173,40 +174,73 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   // Initialize singleton audio player pool with mixWithOthers so workout music never pauses
+  // playsInSilentMode: true ensures Android media volume controls sound even when ringer is on Vibrate
   useEffect(() => {
     setAudioModeAsync({
       interruptionMode: 'mixWithOthers',
-      playsInSilentMode: false,
+      playsInSilentMode: true,
+      shouldRouteThroughEarpiece: false,
     }).catch(() => {});
 
     try {
-      playerRef.current = createAudioPlayer(REST_DONE_SOUND);
-      uiClickPlayerRef.current = createAudioPlayer(UI_CLICK_SOUND);
-      setCheckPlayerRef.current = createAudioPlayer(SET_CHECK_SOUND);
+      const restPlayer = createAudioPlayer(REST_DONE_SOUND, { downloadFirst: true });
+      restPlayer.volume = 1;
+      playerRef.current = restPlayer;
+
+      // 2-slot pool for crisp rapid button clicks without overlap cutoffs
+      const clickA = createAudioPlayer(UI_CLICK_SOUND, { downloadFirst: true });
+      const clickB = createAudioPlayer(UI_CLICK_SOUND, { downloadFirst: true });
+      clickA.volume = 1;
+      clickB.volume = 1;
+      uiClickPoolRef.current = [clickA, clickB];
+
+      const checkPlayer = createAudioPlayer(SET_CHECK_SOUND, { downloadFirst: true });
+      checkPlayer.volume = 1;
+      setCheckPlayerRef.current = checkPlayer;
     } catch (error) {
       console.warn('[audio] Failed to initialize players:', error);
     }
     return () => {
-      for (const ref of [playerRef, uiClickPlayerRef, setCheckPlayerRef]) {
+      const allPlayers = [
+        playerRef.current,
+        ...uiClickPoolRef.current,
+        setCheckPlayerRef.current,
+      ];
+      for (const p of allPlayers) {
         try {
-          ref.current?.release();
+          p?.release();
         } catch {
           // ignore cleanup error
         }
-        ref.current = null;
       }
+      playerRef.current = null;
+      uiClickPoolRef.current = [];
+      setCheckPlayerRef.current = null;
     };
   }, []);
 
-  const playUiSound = useCallback((kind: UiSoundKind = 'click') => {
-    if (!settingsRef.current.uiSoundsEnabled) return;
-    const player = kind === 'check' ? setCheckPlayerRef.current : uiClickPlayerRef.current;
+  const playUiSound = useCallback((kind: UiSoundKind = 'click', force: boolean = false) => {
+    if (!force && !settingsRef.current.uiSoundsEnabled) return;
+    let player: AudioPlayer | null = null;
+    if (kind === 'check') {
+      player = setCheckPlayerRef.current;
+    } else if (uiClickPoolRef.current.length > 0) {
+      const idx = uiClickCursorRef.current % uiClickPoolRef.current.length;
+      uiClickCursorRef.current = idx + 1;
+      player = uiClickPoolRef.current[idx];
+    }
     if (!player) return;
     Promise.resolve(player.seekTo(0))
       .then(() => {
-        player.play();
+        player?.play();
       })
-      .catch(() => {});
+      .catch(() => {
+        try {
+          player?.play();
+        } catch {
+          // ignore playback error
+        }
+      });
   }, []);
 
   const triggerRestCompleteFeedback = useCallback(async () => {

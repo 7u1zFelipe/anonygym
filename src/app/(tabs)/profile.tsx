@@ -42,6 +42,7 @@ export default function ProfileScreen() {
     currentAppVersion,
     availableUpdate,
     isCheckingUpdate,
+    playUiSound,
     updateSettings,
     regenerateWeek,
     requestNotifications,
@@ -281,6 +282,7 @@ export default function ProfileScreen() {
                   <MotionPressable
                     key={sec}
                     preset="chip"
+                    sound="click"
                     haptic="selection"
                     borderRadius={radii.sm}
                     onPress={() => updateSettings({ defaultRestSec: sec })}
@@ -432,7 +434,12 @@ export default function ProfileScreen() {
               </View>
               <Switch
                 value={settings.uiSoundsEnabled}
-                onValueChange={(val) => updateSettings({ uiSoundsEnabled: val })}
+                onValueChange={(val) => {
+                  updateSettings({ uiSoundsEnabled: val });
+                  if (val) {
+                    playUiSound('click', true);
+                  }
+                }}
                 trackColor={switchTrack}
                 thumbColor={
                   settings.uiSoundsEnabled
