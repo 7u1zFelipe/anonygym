@@ -35,72 +35,72 @@ export interface ColorTokens {
 
 export const colors: Record<ThemeMode, ColorTokens> = {
   dark: {
-    background: '#090A0C',
-    surface: '#111317',
-    surfaceElevated: '#191C22',
-    surfaceAccent: '#161E0D',
+    background: '#090C11',
+    surface: '#11161F',
+    surfaceElevated: '#181F2B',
+    surfaceAccent: '#0E192B',
 
-    primary: '#C8FF2E',
-    primaryContrast: '#090A0C',
-    primarySoft: 'rgba(200, 255, 46, 0.14)',
+    primary: '#5CA2FF',
+    primaryContrast: '#070B12',
+    primarySoft: 'rgba(92, 162, 255, 0.14)',
 
-    textPrimary: '#F5F7F2',
-    textSecondary: '#A1A8B3',
-    textMuted: '#89919F',
+    textPrimary: '#F2F6FC',
+    textSecondary: '#A4B0C2',
+    textMuted: '#8B98AD',
 
-    borderSubtle: '#232730',
-    border: '#646D7D',
+    borderSubtle: '#222B3B',
+    border: '#67748A',
 
-    success: '#2DD4BF',
-    successContrast: '#041A18',
-    successSoft: 'rgba(45, 212, 191, 0.15)',
+    success: '#34D399',
+    successContrast: '#041C13',
+    successSoft: 'rgba(52, 211, 153, 0.15)',
 
     warning: '#FBBF24',
     warningSoft: 'rgba(251, 191, 36, 0.14)',
 
     danger: '#FB7185',
-    dangerContrast: '#1C0509',
+    dangerContrast: '#1F050A',
     dangerSoft: 'rgba(251, 113, 133, 0.14)',
 
-    restDay: '#8D96A6',
-    restDaySoft: 'rgba(141, 150, 166, 0.14)',
+    restDay: '#94A3B8',
+    restDaySoft: 'rgba(148, 163, 184, 0.14)',
 
-    switchThumbOff: '#F5F7F2',
-    backdrop: 'rgba(4, 5, 7, 0.76)',
+    switchThumbOff: '#F2F6FC',
+    backdrop: 'rgba(4, 6, 10, 0.78)',
   },
   light: {
-    background: '#F4F5F2',
+    background: '#F3F6FA',
     surface: '#FFFFFF',
-    surfaceElevated: '#EAECE7',
-    surfaceAccent: '#EBF5D1',
+    surfaceElevated: '#E7EDF5',
+    surfaceAccent: '#E4EFFD',
 
-    primary: '#356800',
+    primary: '#1652B2',
     primaryContrast: '#FFFFFF',
-    primarySoft: 'rgba(53, 104, 0, 0.12)',
+    primarySoft: 'rgba(22, 82, 178, 0.11)',
 
-    textPrimary: '#101210',
-    textSecondary: '#4B524A',
-    textMuted: '#5D655B',
+    textPrimary: '#0E1420',
+    textSecondary: '#475366',
+    textMuted: '#596578',
 
-    borderSubtle: '#DCDFD7',
-    border: '#687066',
+    borderSubtle: '#D4DCE8',
+    border: '#667387',
 
-    success: '#0B6E60',
+    success: '#0B6642',
     successContrast: '#FFFFFF',
-    successSoft: 'rgba(11, 110, 96, 0.12)',
+    successSoft: 'rgba(11, 102, 66, 0.11)',
 
-    warning: '#9E4D00',
-    warningSoft: 'rgba(158, 77, 0, 0.12)',
+    warning: '#8F4300',
+    warningSoft: 'rgba(143, 67, 0, 0.11)',
 
-    danger: '#C41D38',
+    danger: '#B81834',
     dangerContrast: '#FFFFFF',
-    dangerSoft: 'rgba(196, 29, 56, 0.11)',
+    dangerSoft: 'rgba(184, 24, 52, 0.10)',
 
-    restDay: '#5D655B',
-    restDaySoft: 'rgba(93, 101, 91, 0.11)',
+    restDay: '#536073',
+    restDaySoft: 'rgba(83, 96, 115, 0.11)',
 
     switchThumbOff: '#FFFFFF',
-    backdrop: 'rgba(16, 18, 16, 0.52)',
+    backdrop: 'rgba(9, 12, 17, 0.54)',
   },
 } as const;
 
@@ -233,21 +233,21 @@ export const elevation = {
   },
   sm: {
     elevation: 1,
-    shadowColor: '#090A0C',
+    shadowColor: '#090C11',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.06,
     shadowRadius: 3,
   },
   md: {
     elevation: 4,
-    shadowColor: '#090A0C',
+    shadowColor: '#090C11',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
     shadowRadius: 10,
   },
   lg: {
     elevation: 8,
-    shadowColor: '#090A0C',
+    shadowColor: '#090C11',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.16,
     shadowRadius: 18,

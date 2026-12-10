@@ -2,7 +2,7 @@
 
 Aplicativo mobile de treinos em casa, **offline-first**, desenvolvido com **React Native**, **Expo (SDK 58)** e **TypeScript**. Gera automaticamente uma rotina semanal organizada de segunda a sábado (com domingo de descanso), respeitando recuperação muscular, nível, objetivo, tempo disponível e equipamentos.
 
-[![Android APK](https://img.shields.io/badge/Download-APK%20v1.3.0-C8FF2E?style=for-the-badge&logo=android&logoColor=090A0C)](https://github.com/7u1zFelipe/anonygym/releases/latest)
+[![Android APK](https://img.shields.io/badge/Download-APK%20v1.3.1-1652B2?style=for-the-badge&logo=android&logoColor=white&labelColor=090C11)](https://github.com/7u1zFelipe/anonygym/releases/latest)
 ![Expo SDK 58](https://img.shields.io/badge/Expo-SDK%2058-000020?style=for-the-badge&logo=expo&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
 
@@ -12,13 +12,13 @@ Aplicativo mobile de treinos em casa, **offline-first**, desenvolvido com **Reac
 
 Baixe o instalador `.apk` mais recente diretamente na aba de Releases (a partir da v1.3.0, o aplicativo também baixa novas atualizações com barra de progresso interna e abre o instalador Android automaticamente):
 
-- **[Baixar AnonyGym.apk (v1.3.0)](https://github.com/7u1zFelipe/anonygym/releases/latest)**
+- **[Baixar AnonyGym.apk (v1.3.1)](https://github.com/7u1zFelipe/anonygym/releases/latest)**
 
 ---
 
 ## Principais Funcionalidades
 
-- **Visual Atlético Editorial (Carbon Obsidian & Kinetic Volt):** Tema escuro padrão com alto contraste e modo claro (*Mineral Chalk & Track Volt*), cartões com bordas sutis, hierarquia tipográfica tabular, lista numerada de exercícios e feedback físico por mola (`MotionPressable`) em botões.
+- **Visual Atlético Editorial (Obsidian & Electric Cobalt):** Tema escuro padrão com alto contraste alinhado ao azul do ícone e modo claro (*Mineral Chalk & Deep Cobalt*), cartões com bordas sutis, hierarquia tipográfica tabular, lista numerada de exercícios e feedback físico por mola (`MotionPressable`) em botões.
 - **Efeitos Sonoros Táteis Configuráveis:** Sons curtos e sutis nos botões principais e marcação de séries, sem interromper sua música de treino (`mixWithOthers`), com opção para ativar ou desativar em **Perfil → Preferências**.
 - **Atualização Direta Pelo Aplicativo (Android):** Busca automática e manual no GitHub Releases com barra de progresso real em MB/%, cancelamento seguro com limpeza de cache e abertura automática do instalador do Android após o download.
 - **Geração Automática de Treinos (Seg–Sáb):** Divisões semanais inteligentes que evitam repetição excessiva, alternam intensidades e respeitam recuperação muscular, mantendo o domingo como descanso programado.
