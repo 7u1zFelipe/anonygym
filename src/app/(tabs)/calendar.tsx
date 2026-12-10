@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import {
   ExerciseLedgerItem,
@@ -15,12 +16,101 @@ import {
   parseLocalDateKey,
   toLocalDateKey,
 } from '../../services/dateUtils';
-import { buildHistoryMap, getCalendarDayStatus } from '../../services/statsAndCalendar';
+import {
+  buildHistoryMap,
+  getCalendarDayStatus,
+} from '../../services/statsAndCalendar';
 import { borders, elevation, radii, spacing, typography } from '../../theme/tokens';
+
+type CalendarDayStatus = ReturnType<typeof getCalendarDayStatus>;
 
 const WEEKDAY_HEADERS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
+interface CalendarDayCellProps {
+  dateKey: string;
+  day: number;
+  status: CalendarDayStatus;
+  isSelected: boolean;
+  isToday: boolean;
+  bgColor: string;
+  borderColor: string;
+  textColor: string;
+  dotColor: string | null;
+  rippleColor: string;
+  onSelect: (dateKey: string) => void;
+}
+
+const CalendarDayCell = React.memo<CalendarDayCellProps>(function CalendarDayCell({
+  dateKey,
+  day,
+  status,
+  isSelected,
+  isToday,
+  bgColor,
+  borderColor,
+  textColor,
+  dotColor,
+  rippleColor,
+  onSelect,
+}) {
+  const statusText =
+    status === 'completed'
+      ? 'treino concluído'
+      : status === 'rest'
+      ? 'descanso programado'
+      : status === 'missed'
+      ? 'treino não realizado'
+      : 'futuro';
+
+  const a11yLabel = isToday
+    ? `Dia ${day}, hoje, status: ${statusText}`
+    : `Dia ${day}, status: ${statusText}`;
+
+  return (
+    <View style={styles.dayCellSlot}>
+      <Pressable
+        onPress={() => onSelect(dateKey)}
+        android_ripple={{ color: rippleColor, borderless: false }}
+        style={({ pressed }) => [
+          styles.dayCell,
+          {
+            backgroundColor: bgColor,
+            borderColor,
+            borderWidth: isSelected ? 2 : isToday ? borders.thin : 0,
+            opacity: pressed ? 0.78 : 1,
+          },
+        ]}
+        accessibilityRole="button"
+        accessibilityState={{ selected: isSelected }}
+        accessibilityLabel={a11yLabel}
+      >
+        <Text
+          style={[
+            typography.metricSm,
+            {
+              color: textColor,
+              fontWeight: isToday || isSelected ? '800' : '600',
+            },
+          ]}
+        >
+          {day}
+        </Text>
+
+        {/* Micro status dot/dash — always preserves real semantic status color */}
+        <View style={styles.indicatorSlot}>
+          {dotColor && status === 'rest' ? (
+            <View style={[styles.cellDash, { backgroundColor: dotColor }]} />
+          ) : dotColor ? (
+            <View style={[styles.cellDot, { backgroundColor: dotColor }]} />
+          ) : null}
+        </View>
+      </Pressable>
+    </View>
+  );
+});
+
 export default function CalendarScreen() {
+  const insets = useSafeAreaInsets();
   const { themeColors, settings, history, weeklyPlan } = useApp();
   const today = useMemo(() => new Date(), []);
   const todayKey = toLocalDateKey(today);
@@ -29,6 +119,11 @@ export default function CalendarScreen() {
   const [viewMonth, setViewMonth] = useState(today.getMonth());
   const [selectedDateKey, setSelectedDateKey] = useState(todayKey);
 
+  const hapticsRef = useRef(settings.hapticsEnabled);
+  useEffect(() => {
+    hapticsRef.current = settings.hapticsEnabled;
+  }, [settings.hapticsEnabled]);
+
   const historyMap = useMemo(() => buildHistoryMap(history), [history]);
 
   const monthCells = useMemo(() => {
@@ -36,23 +131,35 @@ export default function CalendarScreen() {
     const startOffset = firstDay.getDay();
     const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
 
-    const cells: ({ day: number; dateKey: string } | null)[] = [];
+    const cells: ({ day: number; dateKey: string; status: CalendarDayStatus } | null)[] = [];
     for (let i = 0; i < startOffset; i++) {
       cells.push(null);
     }
     for (let day = 1; day <= daysInMonth; day++) {
       const m = String(viewMonth + 1).padStart(2, '0');
       const d = String(day).padStart(2, '0');
-      cells.push({ day, dateKey: `${viewYear}-${m}-${d}` });
+      const dateKey = `${viewYear}-${m}-${d}`;
+      const status = getCalendarDayStatus(dateKey, todayKey, historyMap, weeklyPlan);
+      cells.push({ day, dateKey, status });
     }
     return cells;
-  }, [viewYear, viewMonth]);
+  }, [viewYear, viewMonth, todayKey, historyMap, weeklyPlan]);
 
-  const changeMonth = (delta: number) => {
-    const d = new Date(viewYear, viewMonth + delta, 1);
-    setViewYear(d.getFullYear());
-    setViewMonth(d.getMonth());
-  };
+  const changeMonth = useCallback(
+    (delta: number) => {
+      const d = new Date(viewYear, viewMonth + delta, 1);
+      setViewYear(d.getFullYear());
+      setViewMonth(d.getMonth());
+    },
+    [viewYear, viewMonth]
+  );
+
+  const handleSelectDate = useCallback((dateKey: string) => {
+    if (hapticsRef.current) {
+      Haptics.selectionAsync().catch(() => {});
+    }
+    setSelectedDateKey(dateKey);
+  }, []);
 
   const selectedEntry = historyMap[selectedDateKey];
   const selectedStatus = getCalendarDayStatus(
@@ -77,9 +184,11 @@ export default function CalendarScreen() {
   const cardElevation = settings.theme === 'light' ? elevation.sm : elevation.none;
 
   return (
-    <SafeAreaView
-      edges={['top']}
-      style={[styles.safe, { backgroundColor: themeColors.background }]}
+    <View
+      style={[
+        styles.safe,
+        { backgroundColor: themeColors.background, paddingTop: insets.top },
+      ]}
     >
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.headerBlock}>
@@ -167,12 +276,7 @@ export default function CalendarScreen() {
                 return <View key={`empty-${idx}`} style={styles.dayCellSlot} />;
               }
 
-              const status = getCalendarDayStatus(
-                cell.dateKey,
-                todayKey,
-                historyMap,
-                weeklyPlan
-              );
+              const { status } = cell;
               const isSelected = cell.dateKey === selectedDateKey;
               const isToday = cell.dateKey === todayKey;
 
@@ -201,74 +305,30 @@ export default function CalendarScreen() {
                 textColor = themeColors.primary;
               }
 
-              return (
-                <View key={cell.dateKey} style={styles.dayCellSlot}>
-                  <MotionPressable
-                    preset="chip"
-                    haptic="selection"
-                    borderRadius={radii.md}
-                    onPress={() => setSelectedDateKey(cell.dateKey)}
-                    contentStyle={[
-                      styles.dayCell,
-                      {
-                        backgroundColor: bgColor,
-                        borderColor,
-                        borderWidth: isSelected ? 2 : isToday ? borders.thin : 0,
-                      },
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: isSelected }}
-                    accessibilityLabel={`Dia ${cell.day}, status: ${
-                      status === 'completed'
-                        ? 'treino concluído'
-                        : status === 'rest'
-                        ? 'descanso programado'
-                        : status === 'missed'
-                        ? 'treino não realizado'
-                        : 'futuro'
-                    }`}
-                  >
-                    <Text
-                      style={[
-                        typography.metricSm,
-                        {
-                          color: textColor,
-                          fontWeight: isToday || isSelected ? '800' : '600',
-                        },
-                      ]}
-                    >
-                      {cell.day}
-                    </Text>
+              const dotColor =
+                status === 'completed'
+                  ? themeColors.success
+                  : status === 'missed'
+                  ? themeColors.danger
+                  : status === 'rest'
+                  ? themeColors.restDay
+                  : null;
 
-                    {/* Micro status dot/dash — always preserves real semantic status color */}
-                    <View style={styles.indicatorSlot}>
-                      {status === 'completed' && (
-                        <View
-                          style={[
-                            styles.cellDot,
-                            { backgroundColor: themeColors.success },
-                          ]}
-                        />
-                      )}
-                      {status === 'missed' && (
-                        <View
-                          style={[
-                            styles.cellDot,
-                            { backgroundColor: themeColors.danger },
-                          ]}
-                        />
-                      )}
-                      {status === 'rest' && (
-                        <View
-                          style={[
-                            styles.cellDash,
-                            { backgroundColor: themeColors.restDay },
-                          ]}
-                        />
-                      )}
-                    </View>
-                  </MotionPressable>
-                </View>
+              return (
+                <CalendarDayCell
+                  key={cell.dateKey}
+                  dateKey={cell.dateKey}
+                  day={cell.day}
+                  status={status}
+                  isSelected={isSelected}
+                  isToday={isToday}
+                  bgColor={bgColor}
+                  borderColor={borderColor}
+                  textColor={textColor}
+                  dotColor={dotColor}
+                  rippleColor={themeColors.primarySoft}
+                  onSelect={handleSelectDate}
+                />
               );
             })}
           </View>
@@ -404,7 +464,7 @@ export default function CalendarScreen() {
           )}
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -460,6 +520,8 @@ const styles = StyleSheet.create({
   dayCell: {
     width: 42,
     height: 44,
+    borderRadius: radii.md,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,

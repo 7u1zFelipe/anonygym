@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useApp } from '../context/AppContext';
+import { useApp, useRestTimer } from '../context/AppContext';
 import { formatMMSS } from '../services/restTimer';
 import { borders, elevation, radii, spacing, typography } from '../theme/tokens';
 import { MotionPressable } from './MotionPressable';
@@ -18,17 +18,19 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
   const {
     themeColors,
     settings,
+    notificationGranted,
+    requestNotifications,
+  } = useApp();
+  const {
     restTimer,
     restRemainingSec,
-    notificationGranted,
     startRest,
     pauseRest,
     resumeRest,
     adjustRest,
     resetRest,
     skipRest,
-    requestNotifications,
-  } = useApp();
+  } = useRestTimer();
 
   const isRunning = restTimer.status === 'running';
   const isPaused = restTimer.status === 'paused';

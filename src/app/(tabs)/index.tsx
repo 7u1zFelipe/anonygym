@@ -6,7 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { ChooseWorkoutModal } from '../../components/ChooseWorkoutModal';
@@ -32,6 +32,7 @@ import { borders, elevation, radii, spacing, typography } from '../../theme/toke
 import { DayPlan } from '../../types';
 
 export default function HomeScreen() {
+  const insets = useSafeAreaInsets();
   const {
     themeColors,
     settings,
@@ -240,9 +241,11 @@ export default function HomeScreen() {
     : themeColors.primary;
 
   return (
-    <SafeAreaView
-      edges={['top']}
-      style={[styles.safe, { backgroundColor: themeColors.background }]}
+    <View
+      style={[
+        styles.safe,
+        { backgroundColor: themeColors.background, paddingTop: insets.top },
+      ]}
     >
       <ScrollView contentContainerStyle={styles.container}>
         {/* Editorial Greeting Header */}
@@ -716,7 +719,7 @@ export default function HomeScreen() {
         onClose={() => setChooseModalVisible(false)}
         onSelectDay={handleSelectOtherWorkout}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 

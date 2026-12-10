@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -9,7 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { MetricStrip } from '../../components/MetricStrip';
@@ -33,6 +33,7 @@ const LEVEL_LABELS: Record<string, string> = {
 };
 
 export default function ProfileScreen() {
+  const insets = useSafeAreaInsets();
   const {
     themeColors,
     profile,
@@ -133,10 +134,24 @@ export default function ProfileScreen() {
   const cardElevation = settings.theme === 'light' ? elevation.sm : elevation.none;
   const switchTrack = { false: themeColors.border, true: themeColors.primary };
 
+  const profileMetricItems = useMemo(
+    () =>
+      profile
+        ? [
+            { label: 'Idade', value: `${profile.age}` },
+            { label: 'Peso', value: `${profile.weightKg} kg`, accent: true },
+            { label: 'Altura', value: `${profile.heightCm} cm` },
+          ]
+        : [],
+    [profile]
+  );
+
   return (
-    <SafeAreaView
-      edges={['top']}
-      style={[styles.safe, { backgroundColor: themeColors.background }]}
+    <View
+      style={[
+        styles.safe,
+        { backgroundColor: themeColors.background, paddingTop: insets.top },
+      ]}
     >
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.headerBlock}>
@@ -179,13 +194,7 @@ export default function ProfileScreen() {
               </Text>
             </View>
 
-            <MetricStrip
-              items={[
-                { label: 'Idade', value: `${profile.age}` },
-                { label: 'Peso', value: `${profile.weightKg} kg`, accent: true },
-                { label: 'Altura', value: `${profile.heightCm} cm` },
-              ]}
-            />
+            <MetricStrip items={profileMetricItems} />
 
             <View style={styles.chipWrap}>
               {profile.equipments.map((eq) => (
@@ -669,7 +678,7 @@ export default function ProfileScreen() {
           </MotionPressable>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 

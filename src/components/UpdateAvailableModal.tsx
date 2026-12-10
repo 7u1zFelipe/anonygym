@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useApp } from '../context/AppContext';
+import { useUiFeedback } from '../context/AppContext';
 import {
   ActiveApkDownload,
   ApkDownloadProgress,
@@ -63,7 +63,7 @@ const UpdateAvailableModalInner: React.FC<InnerProps> = ({
   update,
   onDismiss,
 }) => {
-  const { themeColors } = useApp();
+  const { themeColors, reduceMotionEnabled } = useUiFeedback();
   const [phase, setPhase] = useState<ModalPhase>('available');
   const [progress, setProgress] = useState<ApkDownloadProgress>({
     written: 0,
@@ -272,7 +272,7 @@ const UpdateAvailableModalInner: React.FC<InnerProps> = ({
     <Modal
       visible={visible}
       transparent
-      animationType="fade"
+      animationType={reduceMotionEnabled ? 'none' : 'fade'}
       onRequestClose={handleCloseAttempt}
       accessibilityViewIsModal={true}
     >

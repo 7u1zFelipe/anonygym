@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, {
   Circle,
@@ -10,7 +10,7 @@ import Svg, {
   Stop,
   Text as SvgText,
 } from 'react-native-svg';
-import { useApp } from '../context/AppContext';
+import { useUiFeedback } from '../context/AppContext';
 import { formatShortDatePT } from '../services/dateUtils';
 import { prepareWeightChartData } from '../services/statsAndCalendar';
 import { borders, radii, spacing, typography } from '../theme/tokens';
@@ -20,9 +20,9 @@ interface Props {
   entries: WeightEntry[];
 }
 
-export const WeightChart: React.FC<Props> = ({ entries }) => {
-  const { themeColors } = useApp();
-  const chart = prepareWeightChartData(entries);
+export const WeightChart: React.FC<Props> = React.memo(function WeightChart({ entries }) {
+  const { themeColors } = useUiFeedback();
+  const chart = useMemo(() => prepareWeightChartData(entries), [entries]);
 
   if (!chart.canRenderChart) {
     return (
@@ -183,7 +183,7 @@ export const WeightChart: React.FC<Props> = ({ entries }) => {
       </Svg>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   emptyCard: {

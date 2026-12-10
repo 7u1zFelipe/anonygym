@@ -60,6 +60,26 @@ const SET_CHECK_SOUND = require('../../assets/sounds/set-check.wav');
 
 export type UiSoundKind = 'click' | 'check';
 
+export interface UiFeedbackContextValue {
+  themeColors: ColorTokens;
+  theme: AppSettings['theme'];
+  hapticsEnabled: boolean;
+  uiSoundsEnabled: boolean;
+  reduceMotionEnabled: boolean;
+  playUiSound: (kind?: UiSoundKind, force?: boolean) => void;
+}
+
+export interface RestTimerContextValue {
+  restTimer: RestTimerState;
+  restRemainingSec: number;
+  startRest: (customSec?: number, exerciseName?: string) => Promise<void>;
+  pauseRest: () => Promise<void>;
+  resumeRest: () => Promise<void>;
+  adjustRest: (deltaSec: number) => Promise<void>;
+  resetRest: (autoStart?: boolean) => Promise<void>;
+  skipRest: () => Promise<void>;
+}
+
 interface AppContextValue {
   isHydrated: boolean;
   profile: UserProfile | null;
@@ -71,8 +91,6 @@ interface AppContextValue {
   themeColors: ColorTokens;
   reduceMotionEnabled: boolean;
   notificationGranted: boolean;
-  restTimer: RestTimerState;
-  restRemainingSec: number;
   currentAppVersion: string;
   availableUpdate: AppUpdateInfo | null;
   updateModalVisible: boolean;
@@ -108,17 +126,12 @@ interface AppContextValue {
   updateSettings: (partial: Partial<AppSettings>) => Promise<void>;
   requestNotifications: () => Promise<boolean>;
   resetAllData: () => Promise<void>;
-
-  // Rest Timer Actions
-  startRest: (customSec?: number, exerciseName?: string) => Promise<void>;
-  pauseRest: () => Promise<void>;
-  resumeRest: () => Promise<void>;
-  adjustRest: (deltaSec: number) => Promise<void>;
-  resetRest: (autoStart?: boolean) => Promise<void>;
   skipRest: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
+const UiFeedbackContext = createContext<UiFeedbackContextValue | null>(null);
+const RestTimerContext = createContext<RestTimerContextValue | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isHydrated, setIsHydrated] = useState(false);
@@ -822,56 +835,152 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const themeColors = useMemo(() => colors[settings.theme], [settings.theme]);
 
-  const value: AppContextValue = {
-    isHydrated,
-    profile,
-    weeklyPlan,
-    history,
-    weights,
-    activeSession,
-    settings,
-    themeColors,
-    reduceMotionEnabled,
-    notificationGranted,
-    restTimer,
-    restRemainingSec,
-    currentAppVersion,
-    availableUpdate,
-    updateModalVisible,
-    isCheckingUpdate,
-    playUiSound,
-    checkUpdates,
-    dismissUpdateModal,
-    openUpdateModal,
-    completeOnboarding,
-    updateProfileAndRegenerate,
-    regenerateWeek,
-    startOrResumeWorkout,
-    toggleSetCompleted,
-    setCurrentExerciseIndex,
-    substituteExercise,
-    finishWorkout,
-    discardActiveSession,
-    addWeightEntry,
-    deleteWeightEntry,
-    updateSettings,
-    requestNotifications,
-    resetAllData,
-    startRest,
-    pauseRest,
-    resumeRest,
-    adjustRest,
-    resetRest,
-    skipRest,
-  };
+  const uiFeedbackValue = useMemo<UiFeedbackContextValue>(
+    () => ({
+      themeColors,
+      theme: settings.theme,
+      hapticsEnabled: settings.hapticsEnabled,
+      uiSoundsEnabled: settings.uiSoundsEnabled,
+      reduceMotionEnabled,
+      playUiSound,
+    }),
+    [
+      themeColors,
+      settings.theme,
+      settings.hapticsEnabled,
+      settings.uiSoundsEnabled,
+      reduceMotionEnabled,
+      playUiSound,
+    ]
+  );
 
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+  const restTimerValue = useMemo<RestTimerContextValue>(
+    () => ({
+      restTimer,
+      restRemainingSec,
+      startRest,
+      pauseRest,
+      resumeRest,
+      adjustRest,
+      resetRest,
+      skipRest,
+    }),
+    [
+      restTimer,
+      restRemainingSec,
+      startRest,
+      pauseRest,
+      resumeRest,
+      adjustRest,
+      resetRest,
+      skipRest,
+    ]
+  );
+
+  const value = useMemo<AppContextValue>(
+    () => ({
+      isHydrated,
+      profile,
+      weeklyPlan,
+      history,
+      weights,
+      activeSession,
+      settings,
+      themeColors,
+      reduceMotionEnabled,
+      notificationGranted,
+      currentAppVersion,
+      availableUpdate,
+      updateModalVisible,
+      isCheckingUpdate,
+      playUiSound,
+      checkUpdates,
+      dismissUpdateModal,
+      openUpdateModal,
+      completeOnboarding,
+      updateProfileAndRegenerate,
+      regenerateWeek,
+      startOrResumeWorkout,
+      toggleSetCompleted,
+      setCurrentExerciseIndex,
+      substituteExercise,
+      finishWorkout,
+      discardActiveSession,
+      addWeightEntry,
+      deleteWeightEntry,
+      updateSettings,
+      requestNotifications,
+      resetAllData,
+      skipRest,
+    }),
+    [
+      isHydrated,
+      profile,
+      weeklyPlan,
+      history,
+      weights,
+      activeSession,
+      settings,
+      themeColors,
+      reduceMotionEnabled,
+      notificationGranted,
+      currentAppVersion,
+      availableUpdate,
+      updateModalVisible,
+      isCheckingUpdate,
+      playUiSound,
+      checkUpdates,
+      dismissUpdateModal,
+      openUpdateModal,
+      completeOnboarding,
+      updateProfileAndRegenerate,
+      regenerateWeek,
+      startOrResumeWorkout,
+      toggleSetCompleted,
+      setCurrentExerciseIndex,
+      substituteExercise,
+      finishWorkout,
+      discardActiveSession,
+      addWeightEntry,
+      deleteWeightEntry,
+      updateSettings,
+      requestNotifications,
+      resetAllData,
+      skipRest,
+    ]
+  );
+
+  return (
+    <UiFeedbackContext.Provider value={uiFeedbackValue}>
+      <AppContext.Provider value={value}>
+        <RestTimerContext.Provider value={restTimerValue}>
+          {children}
+        </RestTimerContext.Provider>
+      </AppContext.Provider>
+    </UiFeedbackContext.Provider>
+  );
 };
 
 export function useApp(): AppContextValue {
   const ctx = useContext(AppContext);
   if (!ctx) {
     throw new Error('useApp must be used inside AppProvider');
+  }
+  return ctx;
+}
+
+export function useUiFeedback(): UiFeedbackContextValue {
+  const ctx = useContext(UiFeedbackContext);
+  if (!ctx) {
+    throw new Error('useUiFeedback must be used inside AppProvider');
+  }
+  return ctx;
+}
+
+export function useRestTimer(): RestTimerContextValue {
+  const ctx = useContext(RestTimerContext);
+  if (!ctx) {
+    throw new Error('useRestTimer must be used inside AppProvider');
   }
   return ctx;
 }

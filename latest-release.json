@@ -1,15 +1,15 @@
 {
-  "tag_name": "v1.3.4",
-  "name": "AnonyGym v1.3.4",
-  "body": "## Correção da v1.3.4\n\n### Cronômetro de Descanso\n- Corrigido o bug em que o cronômetro sempre iniciava em `00:45` ao apertar **Iniciar descanso**, mesmo quando você pré-definia `01:30` (pelas configurações do Perfil ou pelos botões `+15s` / `-15s`).\n- Agora o cronômetro inicia **exatamente** no tempo exibido/configurado por você.\n- Adicionado botão opcional **\"Sugerido para este exercício\"** caso você queira aplicar rapidamente o intervalo recomendado do exercício sem sobrescrever sua escolha padrão.",
+  "tag_name": "v1.3.5",
+  "name": "AnonyGym v1.3.5",
+  "body": "## Melhorias de Desempenho & Animações da v1.3.5\n\n### Troca de Abas Fluida (Fim dos Atrasos e Stutters)\n- **Transições suaves em GPU (`useNativeDriver: true`):** deslizamento sutil direcional (`±12dp`) combinado com crossfade suave (`185ms`) e fundo escuro/claro sincronizado sem flash branco.\n- **Nova Barra Inferior Animada (`AnimatedTabBar`):** animação fluida de expansão horizontal da pílula ativa + micro-mola no ícone, com metade das Views nativas e total acessibilidade TalkBack.\n- **Zero re-inflação no Android:** abas mantidas pré-aquecidas em memória (`lazy: false`, `detachInactiveScreens: false`) com `useSafeAreaInsets` estável para eliminar saltos de layout no topo.\n- **Arquitetura de Contextos Isolados:** `UiFeedbackContext` e `RestTimerContext` separados + `useMemo` no `AppContext`, impedindo re-renders desnecessários nas abas e botões.\n- **Calendário 10× mais leve:** 31 células otimizadas com `React.memo` e status pré-calculados.\n- **Acessibilidade (WCAG 2.3.3):** respeita automaticamente **Reduzir Movimento** do Android nas transições de aba, barra inferior e modais.",
   "draft": false,
   "prerelease": false,
-  "html_url": "https://github.com/7u1zFelipe/anonygym/releases/tag/v1.3.4",
-  "published_at": "2026-12-10T03:25:00Z",
+  "html_url": "https://github.com/7u1zFelipe/anonygym/releases/tag/v1.3.5",
+  "published_at": "2026-12-10T12:55:00Z",
   "assets": [
     {
       "name": "AnonyGym.apk",
-      "browser_download_url": "https://github.com/7u1zFelipe/anonygym/releases/download/v1.3.4/AnonyGym.apk"
+      "browser_download_url": "https://github.com/7u1zFelipe/anonygym/releases/download/v1.3.5/AnonyGym.apk"
     }
   ]
 }

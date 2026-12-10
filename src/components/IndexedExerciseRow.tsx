@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useApp } from '../context/AppContext';
+import { useUiFeedback } from '../context/AppContext';
 import { borders, radii, spacing, typography } from '../theme/tokens';
 
 export interface ExerciseLedgerItem {
@@ -14,8 +14,10 @@ interface Props {
   items: ExerciseLedgerItem[];
 }
 
-export const IndexedExerciseList: React.FC<Props> = ({ items }) => {
-  const { themeColors } = useApp();
+export const IndexedExerciseList: React.FC<Props> = React.memo(function IndexedExerciseList({
+  items,
+}) {
+  const { themeColors } = useUiFeedback();
 
   if (items.length === 0) return null;
 
@@ -100,7 +102,7 @@ export const IndexedExerciseList: React.FC<Props> = ({ items }) => {
       })}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

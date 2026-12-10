@@ -30,7 +30,7 @@ export const ChooseWorkoutModal: React.FC<Props> = ({
   onClose,
   onSelectDay,
 }) => {
-  const { themeColors, weeklyPlan, history, activeSession } = useApp();
+  const { themeColors, reduceMotionEnabled, weeklyPlan, history, activeSession } = useApp();
 
   const now = useMemo(() => new Date(), []);
   const todayKey = toLocalDateKey(now);
@@ -60,11 +60,13 @@ export const ChooseWorkoutModal: React.FC<Props> = ({
     return map;
   }, [weekStartKey, todayKey, history]);
 
+  if (!visible) return null;
+
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType={reduceMotionEnabled ? 'none' : 'slide'}
       onRequestClose={onClose}
       accessibilityViewIsModal={true}
     >

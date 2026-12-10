@@ -27,7 +27,7 @@ export const ExerciseSubstitutionModal: React.FC<Props> = ({
   onClose,
   onSelect,
 }) => {
-  const { themeColors, profile } = useApp();
+  const { themeColors, reduceMotionEnabled, profile } = useApp();
   const [scope, setScope] = useState<'today' | 'week'>('today');
 
   const currentExercise = getExerciseById(exerciseId);
@@ -40,7 +40,7 @@ export const ExerciseSubstitutionModal: React.FC<Props> = ({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType={reduceMotionEnabled ? 'none' : 'slide'}
       onRequestClose={onClose}
       accessibilityViewIsModal={true}
     >

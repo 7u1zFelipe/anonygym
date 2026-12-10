@@ -8,7 +8,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { UiSoundKind, useApp } from '../context/AppContext';
+import { UiSoundKind, useUiFeedback } from '../context/AppContext';
 import { motion, MotionPreset, radii } from '../theme/tokens';
 
 interface MotionPressableProps extends Omit<PressableProps, 'style'> {
@@ -37,7 +37,7 @@ export const MotionPressable: React.FC<MotionPressableProps> = ({
   children,
   ...rest
 }) => {
-  const { settings, themeColors, reduceMotionEnabled, playUiSound } = useApp();
+  const { hapticsEnabled, themeColors, reduceMotionEnabled, playUiSound } = useUiFeedback();
   const [scaleAnim] = useState(() => new Animated.Value(1));
   const [pressed, setPressed] = useState(false);
 
@@ -59,7 +59,7 @@ export const MotionPressable: React.FC<MotionPressableProps> = ({
       }).start();
     }
 
-    if (haptic !== 'none' && settings.hapticsEnabled) {
+    if (haptic !== 'none' && hapticsEnabled) {
       if (haptic === 'selection') {
         Haptics.selectionAsync().catch(() => {});
       } else {

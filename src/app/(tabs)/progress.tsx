@@ -8,7 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { MotionPressable } from '../../components/MotionPressable';
 import { WeightChart } from '../../components/WeightChart';
@@ -18,9 +18,11 @@ import { calculateProgressStats } from '../../services/statsAndCalendar';
 import { borders, elevation, radii, spacing, typography } from '../../theme/tokens';
 
 export default function ProgressScreen() {
+  const insets = useSafeAreaInsets();
   const {
     themeColors,
     settings,
+    reduceMotionEnabled,
     history,
     weeklyPlan,
     weights,
@@ -53,9 +55,11 @@ export default function ProgressScreen() {
   const latestWeight = weights.length > 0 ? weights[weights.length - 1].weightKg : null;
 
   return (
-    <SafeAreaView
-      edges={['top']}
-      style={[styles.safe, { backgroundColor: themeColors.background }]}
+    <View
+      style={[
+        styles.safe,
+        { backgroundColor: themeColors.background, paddingTop: insets.top },
+      ]}
     >
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.headerBlock}>
@@ -341,7 +345,7 @@ export default function ProgressScreen() {
       <Modal
         visible={modalVisible}
         transparent
-        animationType="fade"
+        animationType={reduceMotionEnabled ? 'none' : 'fade'}
         onRequestClose={() => setModalVisible(false)}
         accessibilityViewIsModal={true}
       >
@@ -432,7 +436,7 @@ export default function ProgressScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 

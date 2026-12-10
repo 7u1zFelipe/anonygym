@@ -285,6 +285,20 @@ export const motion = {
     pressIn: { stiffness: 420, damping: 30, mass: 0.75 },
     pressOut: { stiffness: 320, damping: 22, mass: 0.8 },
   },
+  tabTransition: {
+    duration: 185,
+    shiftDistance: 12,
+    easingBezier: [0.22, 1, 0.36, 1] as const,
+    opacityInputRange: [-1, -0.5, 0, 0.5, 1] as const,
+    opacityOutputRange: [0, 0.65, 1, 0.65, 0] as const,
+  },
+  tabPill: {
+    duration: 180,
+    easingBezier: [0.22, 1, 0.36, 1] as const,
+    initialScaleX: 0.62,
+    initialIconScale: 0.88,
+    iconSpring: { stiffness: 460, damping: 28, mass: 0.7 },
+  },
 } as const;
 
-export type MotionPreset = keyof typeof motion;
+export type MotionPreset = 'primaryCta' | 'iconAction' | 'setRow' | 'chip' | 'card';

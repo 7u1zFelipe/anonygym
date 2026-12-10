@@ -1,15 +1,16 @@
 import React from 'react';
+import { View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { AppProvider, useApp } from '../context/AppContext';
+import { AppProvider, useUiFeedback } from '../context/AppContext';
 
 const RootNavigator = () => {
-  const { settings, themeColors } = useApp();
+  const { theme, themeColors } = useUiFeedback();
 
   return (
-    <>
-      <StatusBar style={settings.theme === 'dark' ? 'light' : 'dark'} />
+    <View style={{ flex: 1, backgroundColor: themeColors.background }}>
+      <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: themeColors.background },
@@ -58,7 +59,7 @@ const RootNavigator = () => {
           }}
         />
       </Stack>
-    </>
+    </View>
   );
 };
 

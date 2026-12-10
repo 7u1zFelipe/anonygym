@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useApp } from '../context/AppContext';
+import { useUiFeedback } from '../context/AppContext';
 import { borders, radii, spacing, typography } from '../theme/tokens';
 
 export interface MetricStripItem {
@@ -13,8 +13,8 @@ interface Props {
   items: MetricStripItem[];
 }
 
-export const MetricStrip: React.FC<Props> = ({ items }) => {
-  const { themeColors } = useApp();
+export const MetricStrip: React.FC<Props> = React.memo(function MetricStrip({ items }) {
+  const { themeColors } = useUiFeedback();
 
   return (
     <View
@@ -66,7 +66,7 @@ export const MetricStrip: React.FC<Props> = ({ items }) => {
       ))}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {
