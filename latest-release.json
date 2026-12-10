@@ -1,15 +1,15 @@
 {
-  "tag_name": "v1.3.5",
-  "name": "AnonyGym v1.3.5",
-  "body": "## Melhorias de Desempenho & Animações da v1.3.5\n\n### Troca de Abas Fluida (Fim dos Atrasos e Stutters)\n- **Transições suaves em GPU (`useNativeDriver: true`):** deslizamento sutil direcional (`±12dp`) combinado com crossfade suave (`185ms`) e fundo escuro/claro sincronizado sem flash branco.\n- **Nova Barra Inferior Animada (`AnimatedTabBar`):** animação fluida de expansão horizontal da pílula ativa + micro-mola no ícone, com metade das Views nativas e total acessibilidade TalkBack.\n- **Zero re-inflação no Android:** abas mantidas pré-aquecidas em memória (`lazy: false`, `detachInactiveScreens: false`) com `useSafeAreaInsets` estável para eliminar saltos de layout no topo.\n- **Arquitetura de Contextos Isolados:** `UiFeedbackContext` e `RestTimerContext` separados + `useMemo` no `AppContext`, impedindo re-renders desnecessários nas abas e botões.\n- **Calendário 10× mais leve:** 31 células otimizadas com `React.memo` e status pré-calculados.\n- **Acessibilidade (WCAG 2.3.3):** respeita automaticamente **Reduzir Movimento** do Android nas transições de aba, barra inferior e modais.",
+  "tag_name": "v1.3.6",
+  "name": "AnonyGym v1.3.6",
+  "body": "## Animações 100% Fiéis à Execução Real (v1.3.6)\n\n### Novo Motor Cinemático Biomecânico (FK + IK Analítico de 2 Ossos)\n- **Fim das lentidões no meio do movimento:** eliminadas todas as pausas artificiais no meio de exercícios contínuos e cíclicos (*Polichinelo*, *Corrida Estacionária*, *Alpinista*, *Abdominal Bicicleta*, *Elevação Lateral*, *Rosca*, *Elevação de Pernas*, *Anjo de Neve Reverso*, *Coice de Glúteo*, *Tríceps Francês* e *Burpee*).\n- **Membros 100% rígidos e anatomia real nos 41 exercícios:** substituição de interpolação linear por Cinemática Direta (arcos circulares reais) e Cinemática Inversa analítica de 2 ossos — mãos, pés, banco e barra permanecem firmemente ancorados, sem encolhimento ou esticamento artificial de braços e pernas.\n- **Cadência fiel às instruções de cada exercício:** tempos reais de fase excêntrica, concêntrica e isometria (como a pausa de 2 segundos no *Superman*, descida controlada de 3 segundos na *Barra Fixa Supinada* e contração de 1 segundo em *Ponte de Glúteos*, *Remada* e *Rosca*).\n- **Diferenciação e postura corrigidas:** *Flexão Diamante* com apoio fechado distinto da flexão tradicional, *Tríceps Francês* passando por trás da cabeça, *Flexão Inclinada*, *Flexão Pike*, *Esfinge*, *Mergulho no Banco*, *Prancha Lateral* e *Burpee* com ângulos articulares exatos.\n- **60 FPS travados no Android + Acessibilidade:** renderização estável sem aliasing de quadros (60/120/144Hz), reset imediato sem flash ao trocar de exercício e contraste completo no modo pausado / **Reduzir Movimento**.",
   "draft": false,
   "prerelease": false,
-  "html_url": "https://github.com/7u1zFelipe/anonygym/releases/tag/v1.3.5",
-  "published_at": "2026-12-10T12:55:00Z",
+  "html_url": "https://github.com/7u1zFelipe/anonygym/releases/tag/v1.3.6",
+  "published_at": "2026-12-10T13:40:00Z",
   "assets": [
     {
       "name": "AnonyGym.apk",
-      "browser_download_url": "https://github.com/7u1zFelipe/anonygym/releases/download/v1.3.5/AnonyGym.apk"
+      "browser_download_url": "https://github.com/7u1zFelipe/anonygym/releases/download/v1.3.6/AnonyGym.apk"
     }
   ]
 }

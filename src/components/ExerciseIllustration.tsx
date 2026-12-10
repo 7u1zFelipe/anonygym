@@ -9,7 +9,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import Svg, { Circle, G, Line, Path, Polygon, Rect } from 'react-native-svg';
-import { useApp } from '../context/AppContext';
+import { useUiFeedback } from '../context/AppContext';
 import {
   DynamicEquipment,
   ExerciseAnimationSpec,
@@ -30,7 +30,8 @@ interface Props {
   accessibilityLabel?: string;
 }
 
-const FRAME_INTERVAL_MS = 32; // ~31 FPS smooth articulated motion, gentle on mid-range Android CPUs
+const FRAME_INTERVAL_MS = 13; // Locks 60Hz cleanly, caps 120Hz at 60fps, and avoids 144Hz (13.89ms) judder
+const PAUSE_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 } as const;
 
 const StaticMotionArrow: React.FC<{
   x1: number;
@@ -316,8 +317,10 @@ const ArticulatedFigure: React.FC<FigureProps> = ({
       {isFront ? (
         <Path
           d={`M ${pose.shoulderL[0]} ${pose.shoulderL[1]} L ${pose.shoulderR[0]} ${pose.shoulderR[1]} L ${pose.hipR[0]} ${pose.hipR[1]} L ${pose.hipL[0]} ${pose.hipL[1]} Z`}
-          fill={isHighlighted(['back', 'obliques']) ? targetColor : bodyColor}
-          stroke={isHighlighted(['back', 'obliques']) ? targetColor : bodyColor}
+          fill={isHighlighted('back') ? targetColor : bodyColor}
+          fillOpacity={isHighlighted('back') ? pulseOpacity : 1}
+          stroke={isHighlighted('back') ? targetColor : bodyColor}
+          strokeOpacity={isHighlighted('back') ? pulseOpacity : 1}
           strokeWidth={4}
           strokeLinejoin="round"
         />
@@ -357,12 +360,12 @@ const ArticulatedFigure: React.FC<FigureProps> = ({
       )}
       {!isGhost && spec.highlight === 'obliques' && (
         <Line
-          x1={torsoShoulderCenter[0]}
-          y1={torsoShoulderCenter[1] + 2}
-          x2={torsoHipCenter[0]}
-          y2={torsoHipCenter[1] + 2}
+          x1={pose.shoulderR[0]}
+          y1={pose.shoulderR[1]}
+          x2={pose.hipR[0]}
+          y2={pose.hipR[1]}
           stroke={targetColor}
-          strokeWidth={9}
+          strokeWidth={7.5}
           strokeLinecap="round"
           strokeOpacity={pulseOpacity}
         />
@@ -448,23 +451,31 @@ const ArticulatedFigure: React.FC<FigureProps> = ({
   );
 };
 
-export const ExerciseIllustration: React.FC<Props> = ({
+export const ExerciseIllustration: React.FC<Props> = React.memo(function ExerciseIllustration({
   illustrationKey,
   exerciseName,
   size = 190,
   paused = false,
   accessibilityLabel,
-}) => {
-  const { themeColors, settings, reduceMotionEnabled: reduceMotion } = useApp();
+}) {
+  const { themeColors, theme, reduceMotionEnabled: reduceMotion } = useUiFeedback();
   const spec = getExerciseAnimation(illustrationKey);
 
   const [userPaused, setUserPaused] = useState(false);
   const [screenFocused, setScreenFocused] = useState(true);
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
-  const [progress, setProgress] = useState(0);
+  const [progressState, setProgressState] = useState<{ key: string; t: number }>({
+    key: illustrationKey,
+    t: 0,
+  });
 
   const progressRef = useRef(0);
   const lastKeyRef = useRef(illustrationKey);
+  const progress = progressState.key === illustrationKey ? progressState.t : 0;
+
+  const handleTogglePause = useCallback(() => {
+    setUserPaused((p) => !p);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -480,7 +491,10 @@ export const ExerciseIllustration: React.FC<Props> = ({
     return () => sub.remove();
   }, []);
 
-  const shouldAnimate = !reduceMotion && !userPaused && !paused && screenFocused && appActive;
+  // WCAG 2.2.2: compact thumbnails (<120px) have no pause button, so they render static peak + ghost
+  const isCompactStatic = size < 120;
+  const shouldAnimate =
+    !reduceMotion && !userPaused && !paused && !isCompactStatic && screenFocused && appActive;
 
   useEffect(() => {
     if (lastKeyRef.current !== illustrationKey) {
@@ -509,7 +523,7 @@ export const ExerciseIllustration: React.FC<Props> = ({
 
       if (now - lastCommit >= FRAME_INTERVAL_MS) {
         lastCommit = now;
-        setProgress(progressRef.current);
+        setProgressState({ key: illustrationKey, t: progressRef.current });
       }
 
       frameId = requestAnimationFrame(tick);
@@ -524,7 +538,7 @@ export const ExerciseIllustration: React.FC<Props> = ({
     };
   }, [illustrationKey, spec.durationMs, shouldAnimate]);
 
-  const showStaticMode = reduceMotion || userPaused;
+  const showStaticMode = reduceMotion || userPaused || isCompactStatic;
   const activeT = showStaticMode ? spec.staticPeakT : progress;
   const activePose = sampleExercisePose(illustrationKey, activeT);
   const ghostPose = showStaticMode && !spec.isIsometric
@@ -550,7 +564,7 @@ export const ExerciseIllustration: React.FC<Props> = ({
         {
           minHeight: size,
           backgroundColor:
-            settings.theme === 'dark'
+            theme === 'dark'
               ? themeColors.background
               : themeColors.surfaceElevated,
           borderColor: themeColors.borderSubtle,
@@ -564,8 +578,8 @@ export const ExerciseIllustration: React.FC<Props> = ({
             preset="iconAction"
             haptic="selection"
             borderRadius={radii.pill}
-            onPress={() => setUserPaused((p) => !p)}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            onPress={handleTogglePause}
+            hitSlop={PAUSE_HIT_SLOP}
             contentStyle={[
               styles.pauseBtn,
               {
@@ -740,7 +754,7 @@ export const ExerciseIllustration: React.FC<Props> = ({
       )}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {
