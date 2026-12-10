@@ -39,6 +39,11 @@ export default function ProgressScreen() {
     [history, weeklyPlan]
   );
 
+  const scheduledTrainingDaysCount = useMemo(() => {
+    if (!weeklyPlan) return 6;
+    return weeklyPlan.days.filter((d) => !d.isRest).length;
+  }, [weeklyPlan]);
+
   const handleAddWeight = async () => {
     const val = Number(weightInput.replace(',', '.'));
     if (!Number.isFinite(val) || val <= 0 || val > 350) {
@@ -130,30 +135,32 @@ export default function ProgressScreen() {
             <View
               style={styles.heroRight}
               accessible={true}
-              accessibilityLabel={`Treinos na semana: ${stats.workoutsThisWeek} de 6`}
+              accessibilityLabel={`Treinos na semana: ${stats.workoutsThisWeek} de ${scheduledTrainingDaysCount}`}
             >
               <Text style={[typography.kicker, { color: themeColors.textSecondary }]}>
                 Na semana
               </Text>
               <Text style={[typography.metricMd, { color: themeColors.primary }]}>
-                {stats.workoutsThisWeek}/6
+                {stats.workoutsThisWeek}/{scheduledTrainingDaysCount}
               </Text>
-              <View style={styles.weekBarsRow}>
-                {Array.from({ length: 6 }, (_, i) => (
-                  <View
-                    key={i}
-                    style={[
-                      styles.weekBarBlock,
-                      {
-                        backgroundColor:
-                          i < stats.workoutsThisWeek
-                            ? themeColors.primary
-                            : themeColors.surface,
-                      },
-                    ]}
-                  />
-                ))}
-              </View>
+              {scheduledTrainingDaysCount > 0 && (
+                <View style={styles.weekBarsRow}>
+                  {Array.from({ length: scheduledTrainingDaysCount }, (_, i) => (
+                    <View
+                      key={i}
+                      style={[
+                        styles.weekBarBlock,
+                        {
+                          backgroundColor:
+                            i < stats.workoutsThisWeek
+                              ? themeColors.primary
+                              : themeColors.surface,
+                        },
+                      ]}
+                    />
+                  ))}
+                </View>
+              )}
             </View>
           </View>
         </View>

@@ -95,4 +95,36 @@ describe('storage & settings migration', () => {
     expect(afterClear.settings.uiSoundsEnabled).toBe(true);
     expect(afterClear.dismissedUpdateVersion).toBeNull();
   });
+
+  it('persists customWorkouts and clears them on clearAll()', async () => {
+    await storage.saveCustomWorkouts([
+      {
+        id: 'cw-1',
+        name: 'Segunda-feira bacana',
+        exercises: [
+          {
+            exerciseId: 'flexao-braco',
+            sets: 3,
+            reps: 12,
+            durationSec: 40,
+            isTimeBased: false,
+            restSec: 60,
+          },
+        ],
+        muscleGroups: ['Peito'],
+        estimatedMinutes: 10,
+        createdAt: '2026-12-10T12:00:00.000Z',
+        updatedAt: '2026-12-10T12:00:00.000Z',
+      },
+    ]);
+
+    const loaded = await storage.loadAll();
+    expect(loaded.customWorkouts).toHaveLength(1);
+    expect(loaded.customWorkouts[0].name).toBe('Segunda-feira bacana');
+
+    await storage.clearAll();
+    const afterClear = await storage.loadAll();
+    expect(afterClear.customWorkouts).toEqual([]);
+    expect(afterClear.presetWeeklyPlan).toBeNull();
+  });
 });

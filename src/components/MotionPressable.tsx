@@ -34,6 +34,7 @@ export const MotionPressable: React.FC<MotionPressableProps> = ({
   onPress,
   onPressIn,
   onPressOut,
+  accessibilityState,
   children,
   ...rest
 }) => {
@@ -106,6 +107,7 @@ export const MotionPressable: React.FC<MotionPressableProps> = ({
       ]}
     >
       <Pressable
+        {...rest}
         disabled={isDisabled}
         android_ripple={
           isDisabled ? undefined : { color: resolvedRipple, borderless: false }
@@ -114,15 +116,14 @@ export const MotionPressable: React.FC<MotionPressableProps> = ({
         onPressOut={handlePressOut}
         onPress={handlePress}
         accessibilityState={{
-          ...rest.accessibilityState,
-          disabled: isDisabled || rest.accessibilityState?.disabled,
+          ...accessibilityState,
+          disabled: isDisabled || accessibilityState?.disabled,
         }}
         style={[
           styles.inner,
           { borderRadius, overflow: 'hidden' },
           contentStyle,
         ]}
-        {...rest}
       >
         {children}
       </Pressable>

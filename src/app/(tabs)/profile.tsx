@@ -1,8 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Alert,
+  findNodeHandle,
   Linking,
+  Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
@@ -15,6 +19,8 @@ import { router } from 'expo-router';
 import { MetricStrip } from '../../components/MetricStrip';
 import { MotionPressable } from '../../components/MotionPressable';
 import { useApp } from '../../context/AppContext';
+import { countCustomWeekDays } from '../../services/customWorkouts';
+import { toLocalDateKey } from '../../services/dateUtils';
 import { borders, elevation, radii, spacing, typography } from '../../theme/tokens';
 
 const REST_PRESETS = [30, 45, 60, 90, 120];
@@ -36,7 +42,10 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const {
     themeColors,
+    reduceMotionEnabled,
     profile,
+    weeklyPlan,
+    customWorkouts,
     settings,
     activeSession,
     notificationGranted,
@@ -56,6 +65,24 @@ export default function ProfileScreen() {
     type: 'info' | 'error';
     text: string;
   } | null>(null);
+  const [regenSheetVisible, setRegenSheetVisible] = useState(false);
+  const regenTitleRef = useRef<React.ComponentRef<typeof Text>>(null);
+
+  useEffect(() => {
+    if (!regenSheetVisible) return;
+    const timer = setTimeout(() => {
+      const tag = findNodeHandle(regenTitleRef.current);
+      if (tag) AccessibilityInfo.setAccessibilityFocus(tag);
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [regenSheetVisible]);
+
+  const customDaysCount = useMemo(
+    () => countCustomWeekDays(weeklyPlan),
+    [weeklyPlan]
+  );
+
+  const hasActiveToday = activeSession?.dateKey === toLocalDateKey();
 
   const handleManualUpdateCheck = async () => {
     if (isCheckingUpdate) return;
@@ -75,13 +102,19 @@ export default function ProfileScreen() {
   };
 
   const handleRegenerateWeek = () => {
-    if (activeSession) {
+    if (hasActiveToday) {
       Alert.alert(
         'Treino em andamento',
         'Conclua ou descarte o treino pausado de hoje antes de regenerar toda a semana.'
       );
       return;
     }
+
+    if (customDaysCount > 0) {
+      setRegenSheetVisible(true);
+      return;
+    }
+
     Alert.alert(
       'Gerar nova semana de treinos?',
       'Os treinos futuros desta semana serão substituídos. Seu histórico de treinos concluídos será preservado.',
@@ -89,7 +122,7 @@ export default function ProfileScreen() {
         { text: 'Cancelar', style: 'cancel' },
         {
           text: 'Regenerar semana',
-          onPress: () => regenerateWeek(),
+          onPress: () => regenerateWeek(false),
         },
       ]
     );
@@ -325,6 +358,49 @@ export default function ProfileScreen() {
                 );
               })}
             </View>
+
+            <View
+              style={[
+                styles.hairlineDivider,
+                { backgroundColor: themeColors.borderSubtle },
+              ]}
+            />
+
+            <MotionPressable
+              preset="card"
+              sound="click"
+              borderRadius={radii.md}
+              onPress={() => router.push('/my-workouts')}
+              contentStyle={styles.inlineLinkRow}
+              accessibilityRole="button"
+              accessibilityLabel={`Meus Treinos e Semana, ${customWorkouts.length} treinos personalizados criados`}
+            >
+              <View
+                style={[
+                  styles.settingIconBox,
+                  { backgroundColor: themeColors.primarySoft },
+                ]}
+              >
+                <Ionicons name="create-outline" size={18} color={themeColors.primary} />
+              </View>
+              <Text style={[typography.bodyLg, { color: themeColors.textPrimary, flex: 1, fontWeight: '600' }]}>
+                Meus Treinos & Semana
+              </Text>
+              {customWorkouts.length > 0 && (
+                <View
+                  style={[
+                    styles.countBadge,
+                    { backgroundColor: themeColors.primarySoft },
+                  ]}
+                >
+                  <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                    {customWorkouts.length}{' '}
+                    {customWorkouts.length === 1 ? 'criado' : 'criados'}
+                  </Text>
+                </View>
+              )}
+              <Ionicons name="chevron-forward" size={18} color={themeColors.textMuted} />
+            </MotionPressable>
 
             <View
               style={[
@@ -678,6 +754,119 @@ export default function ProfileScreen() {
           </MotionPressable>
         </View>
       </ScrollView>
+
+      {/* Accessible Regenerate Week Bottom Sheet when custom days exist */}
+      <Modal
+        visible={regenSheetVisible}
+        transparent
+        animationType={reduceMotionEnabled ? 'none' : 'slide'}
+        onRequestClose={() => setRegenSheetVisible(false)}
+        accessibilityViewIsModal={true}
+      >
+        <View style={[styles.sheetBackdrop, { backgroundColor: themeColors.backdrop }]}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setRegenSheetVisible(false)}
+            accessible={false}
+            importantForAccessibility="no"
+          />
+          <View
+            style={[
+              styles.regenSheet,
+              {
+                backgroundColor: themeColors.surface,
+                borderColor: themeColors.borderSubtle,
+                paddingBottom: Math.max(spacing.lg, insets.bottom),
+              },
+            ]}
+          >
+            <View
+              style={[styles.sheetHandle, { backgroundColor: themeColors.border }]}
+              accessible={false}
+              importantForAccessibility="no"
+            />
+            <Text style={[typography.kicker, { color: themeColors.primary }]}>
+              Regenerar semana
+            </Text>
+            <Text
+              ref={regenTitleRef}
+              style={[typography.titleLg, { color: themeColors.textPrimary }]}
+              accessibilityRole="header"
+            >
+              Gerar nova semana de treinos?
+            </Text>
+            <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
+              Você tem {customDaysCount}{' '}
+              {customDaysCount === 1 ? 'dia personalizado' : 'dias personalizados'} na semana.
+              Escolha se deseja mantê-los ou substituir toda a programação. Seus treinos salvos
+              em Meus Treinos e seu histórico serão preservados.
+            </Text>
+
+            <View style={styles.sheetActions}>
+              <MotionPressable
+                preset="primaryCta"
+                sound="click"
+                borderRadius={radii.md}
+                rippleColor={themeColors.primaryContrast + '2E'}
+                onPress={async () => {
+                  setRegenSheetVisible(false);
+                  await regenerateWeek(true);
+                }}
+                contentStyle={[
+                  styles.primaryBtn,
+                  { backgroundColor: themeColors.primary },
+                ]}
+                accessibilityRole="button"
+              >
+                <Text style={[typography.labelLg, { color: themeColors.primaryContrast }]}>
+                  MANTER MEUS DIAS PERSONALIZADOS
+                </Text>
+              </MotionPressable>
+
+              <MotionPressable
+                preset="primaryCta"
+                sound="click"
+                borderRadius={radii.md}
+                onPress={async () => {
+                  setRegenSheetVisible(false);
+                  await regenerateWeek(false);
+                }}
+                contentStyle={[
+                  styles.secondaryBtn,
+                  {
+                    backgroundColor: themeColors.dangerSoft,
+                    borderColor: themeColors.danger,
+                  },
+                ]}
+                accessibilityRole="button"
+              >
+                <Text style={[typography.labelLg, { color: themeColors.danger }]}>
+                  SUBSTITUIR TODA A SEMANA
+                </Text>
+              </MotionPressable>
+
+              <MotionPressable
+                preset="chip"
+                sound="click"
+                borderRadius={radii.md}
+                onPress={() => setRegenSheetVisible(false)}
+                contentStyle={[
+                  styles.secondaryBtn,
+                  {
+                    backgroundColor: themeColors.surfaceElevated,
+                    borderColor: themeColors.borderSubtle,
+                  },
+                ]}
+                accessibilityRole="button"
+              >
+                <Text style={[typography.labelSm, { color: themeColors.textPrimary }]}>
+                  Cancelar
+                </Text>
+              </MotionPressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -814,5 +1003,33 @@ const styles = StyleSheet.create({
   },
   uppercase: {
     textTransform: 'uppercase',
+  },
+  countBadge: {
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
+  },
+  sheetBackdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  regenSheet: {
+    borderTopLeftRadius: radii.xl,
+    borderTopRightRadius: radii.xl,
+    borderTopWidth: borders.thin,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    gap: spacing.sm,
+  },
+  sheetHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: radii.pill,
+    alignSelf: 'center',
+    marginBottom: spacing.xxs,
+  },
+  sheetActions: {
+    gap: spacing.xs,
+    marginTop: spacing.xs,
   },
 });

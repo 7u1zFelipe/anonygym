@@ -319,7 +319,7 @@ export function generateWeeklyPlan(
 
   const days: DayPlan[] = [];
 
-  // Sunday (0) is ALWAYS rest
+  // Sunday (0) is ALWAYS default rest
   days.push({
     dayOfWeek: 0,
     isRest: true,
@@ -328,6 +328,7 @@ export function generateWeeklyPlan(
     intensity: 'leve',
     estimatedMinutes: 0,
     exercises: [],
+    source: 'rest',
   });
 
   for (const template of split) {
@@ -351,6 +352,8 @@ export function generateWeeklyPlan(
       intensity: template.intensity,
       estimatedMinutes,
       exercises,
+      source: 'app',
+      presetDayOfWeek: template.dayOfWeek,
     });
   }
 

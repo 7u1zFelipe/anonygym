@@ -1,15 +1,15 @@
 {
-  "tag_name": "v1.3.6",
-  "name": "AnonyGym v1.3.6",
-  "body": "## Animações 100% Fiéis à Execução Real (v1.3.6)\n\n### Novo Motor Cinemático Biomecânico (FK + IK Analítico de 2 Ossos)\n- **Fim das lentidões no meio do movimento:** eliminadas todas as pausas artificiais no meio de exercícios contínuos e cíclicos (*Polichinelo*, *Corrida Estacionária*, *Alpinista*, *Abdominal Bicicleta*, *Elevação Lateral*, *Rosca*, *Elevação de Pernas*, *Anjo de Neve Reverso*, *Coice de Glúteo*, *Tríceps Francês* e *Burpee*).\n- **Membros 100% rígidos e anatomia real nos 41 exercícios:** substituição de interpolação linear por Cinemática Direta (arcos circulares reais) e Cinemática Inversa analítica de 2 ossos — mãos, pés, banco e barra permanecem firmemente ancorados, sem encolhimento ou esticamento artificial de braços e pernas.\n- **Cadência fiel às instruções de cada exercício:** tempos reais de fase excêntrica, concêntrica e isometria (como a pausa de 2 segundos no *Superman*, descida controlada de 3 segundos na *Barra Fixa Supinada* e contração de 1 segundo em *Ponte de Glúteos*, *Remada* e *Rosca*).\n- **Diferenciação e postura corrigidas:** *Flexão Diamante* com apoio fechado distinto da flexão tradicional, *Tríceps Francês* passando por trás da cabeça, *Flexão Inclinada*, *Flexão Pike*, *Esfinge*, *Mergulho no Banco*, *Prancha Lateral* e *Burpee* com ângulos articulares exatos.\n- **60 FPS travados no Android + Acessibilidade:** renderização estável sem aliasing de quadros (60/120/144Hz), reset imediato sem flash ao trocar de exercício e contraste completo no modo pausado / **Reduzir Movimento**.",
+  "tag_name": "v1.4.0",
+  "name": "AnonyGym v1.4.0",
+  "body": "## Treinos Personalizados & Montagem da Semana (v1.4.0)\n\n### Crie seus próprios treinos do zero\n- **Nome livre e sequência exata:** dê o nome que quiser ao seu treino (ex.: *\"Segunda-feira bacana\"*) e monte os exercícios na ordem exata (1º, 2º, 3º...) selecionando diretamente da biblioteca de 41 exercícios, com busca, filtro por grupo muscular/equipamento e prévia animada inline.\n- **Controle completo de prescrição e ordem:** ajuste séries, repetições ou duração (seg) e descanso de cada exercício, reordene com os botões `↑`/`↓`, duplique, edite ou exclua quando quiser — grupos musculares e tempo estimado são calculados automaticamente.\n\n### Monte sua semana inteira (Seg–Dom)\n- **Combine treinos do app e os seus:** na nova tela **Meus Treinos & Semana** (acessível na Home, no Perfil e em *Escolher outro treino*), toque em qualquer dia da semana para escolher um treino pré-pronto do app, qualquer treino personalizado criado por você ou dia de descanso.\n- **Sincronização automática e histórico preservado:** editar um treino personalizado atualiza todos os dias da semana em que ele está atribuído; regenerar a semana agora permite escolher **manter seus dias personalizados** sem perder nada.\n- **Calendário, Evolução e Home dinâmicos:** metas semanais, sequência (*streak*) e saudação do dia se adaptam automaticamente à sua semana personalizada.",
   "draft": false,
   "prerelease": false,
-  "html_url": "https://github.com/7u1zFelipe/anonygym/releases/tag/v1.3.6",
-  "published_at": "2026-12-10T13:40:00Z",
+  "html_url": "https://github.com/7u1zFelipe/anonygym/releases/tag/v1.4.0",
+  "published_at": "2026-12-10T21:40:00Z",
   "assets": [
     {
       "name": "AnonyGym.apk",
-      "browser_download_url": "https://github.com/7u1zFelipe/anonygym/releases/download/v1.3.6/AnonyGym.apk"
+      "browser_download_url": "https://github.com/7u1zFelipe/anonygym/releases/download/v1.4.0/AnonyGym.apk"
     }
   ]
 }

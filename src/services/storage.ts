@@ -2,16 +2,20 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ActiveWorkoutSession,
   AppSettings,
+  CustomWorkout,
   RestTimerState,
   UserProfile,
   WeeklyPlan,
   WeightEntry,
   WorkoutHistoryEntry,
 } from '../types';
+import { normalizeCustomWorkouts } from './customWorkouts';
 
 const KEYS = {
   PROFILE: '@anonygym/profile',
   WEEKLY_PLAN: '@anonygym/weekly_plan',
+  PRESET_WEEKLY_PLAN: '@anonygym/preset_weekly_plan',
+  CUSTOM_WORKOUTS: '@anonygym/custom_workouts',
   HISTORY: '@anonygym/history',
   WEIGHTS: '@anonygym/weights',
   ACTIVE_SESSION: '@anonygym/active_session',
@@ -83,6 +87,8 @@ export const storage = {
   async loadAll(): Promise<{
     profile: UserProfile | null;
     weeklyPlan: WeeklyPlan | null;
+    presetWeeklyPlan: WeeklyPlan | null;
+    customWorkouts: CustomWorkout[];
     history: WorkoutHistoryEntry[];
     weights: WeightEntry[];
     activeSession: ActiveWorkoutSession | null;
@@ -93,6 +99,8 @@ export const storage = {
     const [
       profile,
       weeklyPlan,
+      presetWeeklyPlan,
+      rawCustomWorkouts,
       history,
       weights,
       activeSession,
@@ -102,6 +110,8 @@ export const storage = {
     ] = await Promise.all([
       safeGetJSON<UserProfile>(KEYS.PROFILE),
       safeGetJSON<WeeklyPlan>(KEYS.WEEKLY_PLAN),
+      safeGetJSON<WeeklyPlan>(KEYS.PRESET_WEEKLY_PLAN),
+      safeGetJSON<CustomWorkout[]>(KEYS.CUSTOM_WORKOUTS),
       safeGetJSON<WorkoutHistoryEntry[]>(KEYS.HISTORY),
       safeGetJSON<WeightEntry[]>(KEYS.WEIGHTS),
       safeGetJSON<ActiveWorkoutSession>(KEYS.ACTIVE_SESSION),
@@ -113,6 +123,8 @@ export const storage = {
     return {
       profile,
       weeklyPlan,
+      presetWeeklyPlan,
+      customWorkouts: normalizeCustomWorkouts(rawCustomWorkouts),
       history: Array.isArray(history) ? history : [],
       weights: Array.isArray(weights) ? weights : [],
       activeSession,
@@ -124,6 +136,8 @@ export const storage = {
 
   saveProfile: (profile: UserProfile) => safeSetJSON(KEYS.PROFILE, profile),
   saveWeeklyPlan: (plan: WeeklyPlan) => safeSetJSON(KEYS.WEEKLY_PLAN, plan),
+  savePresetWeeklyPlan: (plan: WeeklyPlan) => safeSetJSON(KEYS.PRESET_WEEKLY_PLAN, plan),
+  saveCustomWorkouts: (workouts: CustomWorkout[]) => safeSetJSON(KEYS.CUSTOM_WORKOUTS, workouts),
   saveHistory: (history: WorkoutHistoryEntry[]) => safeSetJSON(KEYS.HISTORY, history),
   saveWeights: (weights: WeightEntry[]) => safeSetJSON(KEYS.WEIGHTS, weights),
   saveSettings: (settings: AppSettings) => safeSetJSON(KEYS.SETTINGS, settings),

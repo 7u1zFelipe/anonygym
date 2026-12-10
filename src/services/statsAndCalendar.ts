@@ -32,7 +32,7 @@ export function getCalendarDayStatus(
   const date = parseLocalDateKey(dateKey);
   const dayOfWeek = date.getDay();
   const dayPlan = plan?.days.find((d) => d.dayOfWeek === dayOfWeek);
-  const isRest = dayOfWeek === 0 || dayPlan?.isRest === true;
+  const isRest = dayPlan ? dayPlan.isRest : dayOfWeek === 0;
 
   if (dateKey > todayKey) {
     return 'future';
@@ -88,7 +88,7 @@ export function calculateCurrentStreak(
 
     const dayOfWeek = parseLocalDateKey(cursor).getDay();
     const dayPlan = plan?.days.find((d) => d.dayOfWeek === dayOfWeek);
-    const isRest = dayOfWeek === 0 || dayPlan?.isRest === true;
+    const isRest = dayPlan ? dayPlan.isRest : dayOfWeek === 0;
 
     if (isRest) {
       // Rest day does not break streak, but doesn't add to workout count

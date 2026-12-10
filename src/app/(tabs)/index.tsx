@@ -18,6 +18,11 @@ import { MotionPressable } from '../../components/MotionPressable';
 import { useApp } from '../../context/AppContext';
 import { getExerciseById } from '../../data/exercises';
 import {
+  buildDayPlanFromCustomWorkout,
+  getDayPlanSource,
+} from '../../services/customWorkouts';
+import { recalculateDayEstimatedMinutes } from '../../services/workoutGenerator';
+import {
   addDaysToDateKey,
   formatDurationReadable,
   formatReadableDatePT,
@@ -37,6 +42,7 @@ export default function HomeScreen() {
     themeColors,
     settings,
     weeklyPlan,
+    customWorkouts,
     history,
     activeSession,
     notificationGranted,
@@ -54,12 +60,11 @@ export default function HomeScreen() {
   const historyMap = useMemo(() => buildHistoryMap(history), [history]);
   const todayHistory = historyMap[todayKey];
   const todayPlan = weeklyPlan?.days.find((d) => d.dayOfWeek === dayOfWeek);
-  const isRestDay = dayOfWeek === 0 || todayPlan?.isRest === true;
+  const isRestDay = todayPlan ? todayPlan.isRest : dayOfWeek === 0;
   const isCompletedToday = !!todayHistory;
-
-  const greeting = getGreetingPT(now, isCompletedToday, isRestDay);
-
   const hasActiveToday = activeSession?.dateKey === todayKey;
+
+  const greeting = getGreetingPT(now, isCompletedToday, isRestDay && !hasActiveToday);
   const activeDoneSets = useMemo(() => {
     if (!hasActiveToday || !activeSession) return 0;
     return Object.values(activeSession.completedSetsByExercise).reduce(
@@ -88,11 +93,22 @@ export default function HomeScreen() {
     [weekDays]
   );
 
-  const launchWorkout = async (planToStart: DayPlan, forceReplace: boolean) => {
+  const scheduledTrainingDaysCount = useMemo(() => {
+    if (!weeklyPlan) return 6;
+    return weeklyPlan.days.filter((d) => !d.isRest).length;
+  }, [weeklyPlan]);
+
+  const launchWorkout = async (
+    planToStart: DayPlan,
+    forceReplace: boolean,
+    isAdHocCustom: boolean = false
+  ) => {
     if (isStartingRef.current) return;
     isStartingRef.current = true;
     try {
-      await startOrResumeWorkout(planToStart, todayKey, forceReplace);
+      await startOrResumeWorkout(planToStart, todayKey, forceReplace, {
+        isAdHocCustom,
+      });
       setChooseModalVisible(false);
       router.push('/workout');
     } finally {
@@ -112,12 +128,22 @@ export default function HomeScreen() {
       return;
     }
     if (!todayPlan || todayPlan.isRest) return;
-    await launchWorkout(todayPlan, false);
+    await launchWorkout(todayPlan, false, false);
   };
 
-  const handleSelectOtherWorkout = async (selectedDay: DayPlan) => {
+  const handleSelectOtherWorkout = async (
+    selectedDay: DayPlan,
+    isAdHocCustom: boolean = false
+  ) => {
     if (hasActiveToday && activeSession) {
-      if (activeSession.dayOfWeek === selectedDay.dayOfWeek) {
+      const sameActive = isAdHocCustom
+        ? Boolean(activeSession.isAdHocCustom) &&
+          activeSession.sourceCustomWorkoutId === selectedDay.customWorkoutId
+        : !activeSession.isAdHocCustom &&
+          activeSession.dayOfWeek === selectedDay.dayOfWeek &&
+          activeSession.sourceCustomWorkoutId === selectedDay.customWorkoutId;
+
+      if (sameActive) {
         setChooseModalVisible(false);
         router.push('/workout');
         return;
@@ -132,14 +158,14 @@ export default function HomeScreen() {
             {
               text: 'Trocar treino',
               style: 'destructive',
-              onPress: () => launchWorkout(selectedDay, true),
+              onPress: () => launchWorkout(selectedDay, true, isAdHocCustom),
             },
           ]
         );
         return;
       }
 
-      await launchWorkout(selectedDay, true);
+      await launchWorkout(selectedDay, true, isAdHocCustom);
       return;
     }
 
@@ -151,22 +177,48 @@ export default function HomeScreen() {
           { text: 'Cancelar', style: 'cancel' },
           {
             text: 'Iniciar mesmo assim',
-            onPress: () => launchWorkout(selectedDay, true),
+            onPress: () => launchWorkout(selectedDay, true, isAdHocCustom),
           },
         ]
       );
       return;
     }
 
-    await launchWorkout(selectedDay, false);
+    await launchWorkout(selectedDay, false, isAdHocCustom);
   };
 
   const handleResetActiveWorkout = () => {
     if (!activeSession) return;
-    const planForActive =
-      weeklyPlan?.days.find((d) => d.dayOfWeek === activeSession.dayOfWeek) ??
-      todayPlan;
-    if (!planForActive || planForActive.isRest) return;
+    let planForActive: DayPlan | undefined;
+    const isAdHoc = Boolean(activeSession.isAdHocCustom);
+
+    if (isAdHoc && activeSession.sourceCustomWorkoutId) {
+      const cw = customWorkouts.find((c) => c.id === activeSession.sourceCustomWorkoutId);
+      if (cw) {
+        planForActive = buildDayPlanFromCustomWorkout(-1, cw);
+      }
+    }
+    if (!planForActive) {
+      planForActive =
+        weeklyPlan?.days.find((d) => d.dayOfWeek === activeSession.dayOfWeek) ??
+        todayPlan;
+    }
+    // Fallback to activeSession's own exercises if the original weekday was changed to Rest
+    if (!planForActive || planForActive.isRest) {
+      planForActive = {
+        dayOfWeek: activeSession.dayOfWeek,
+        isRest: false,
+        title: activeSession.title,
+        muscleGroups: activeSession.muscleGroups,
+        intensity: 'moderada',
+        estimatedMinutes: recalculateDayEstimatedMinutes(activeSession.exercises),
+        exercises: activeSession.exercises,
+        source: activeSession.sourceCustomWorkoutId ? 'custom' : 'app',
+        customWorkoutId: activeSession.sourceCustomWorkoutId,
+      };
+    }
+
+    const resolvedPlan = planForActive;
 
     if (activeDoneSets > 0) {
       Alert.alert(
@@ -177,14 +229,14 @@ export default function HomeScreen() {
           {
             text: 'Recomeçar',
             style: 'destructive',
-            onPress: () => launchWorkout(planForActive, true),
+            onPress: () => launchWorkout(resolvedPlan, true, isAdHoc),
           },
         ]
       );
       return;
     }
 
-    launchWorkout(planForActive, true);
+    launchWorkout(resolvedPlan, true, isAdHoc);
   };
 
   const displayedTitle = hasActiveToday
@@ -211,7 +263,20 @@ export default function HomeScreen() {
     ? todayHistory.dayOfWeek
     : dayOfWeek;
 
-  const isDifferentDayWorkout = displayedOriginDow !== dayOfWeek;
+  const isDisplayedAdHocCustom = hasActiveToday
+    ? Boolean(activeSession.isAdHocCustom)
+    : displayedOriginDow < 0;
+
+  const isDifferentDayWorkout =
+    !isDisplayedAdHocCustom &&
+    displayedOriginDow >= 0 &&
+    displayedOriginDow !== dayOfWeek;
+
+  const isDisplayedCustom = hasActiveToday
+    ? Boolean(activeSession.sourceCustomWorkoutId)
+    : !isCompletedToday && todayPlan
+    ? getDayPlanSource(todayPlan) === 'custom'
+    : false;
 
   const ledgerItems: ExerciseLedgerItem[] = useMemo(() => {
     const source = hasActiveToday
@@ -319,8 +384,9 @@ export default function HomeScreen() {
                 Recuperação Muscular
               </Text>
               <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
-                O domingo é reservado para o seu corpo se recuperar e ganhar força para a próxima
-                semana.
+                {dayOfWeek === 0
+                  ? 'O domingo é reservado para o seu corpo se recuperar e ganhar força para a próxima semana.'
+                  : 'Hoje está configurado como dia de descanso na sua programação semanal.'}
               </Text>
 
               <View style={styles.restActions}>
@@ -407,11 +473,22 @@ export default function HomeScreen() {
                 </Text>
               </View>
 
-              {isDifferentDayWorkout && (
+              {isDisplayedAdHocCustom ? (
                 <Text style={[typography.labelSm, { color: themeColors.primary }]}>
-                  Treino de {getWeekdayNamePT(displayedOriginDow)} · fazendo hoje
+                  {isCompletedToday
+                    ? 'Treino personalizado · concluído hoje'
+                    : 'Treino personalizado · fazendo hoje'}
                 </Text>
-              )}
+              ) : isDifferentDayWorkout ? (
+                <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                  Treino de {getWeekdayNamePT(displayedOriginDow)} ·{' '}
+                  {isCompletedToday ? 'concluído hoje' : 'fazendo hoje'}
+                </Text>
+              ) : isDisplayedCustom ? (
+                <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                  Treino personalizado
+                </Text>
+              ) : null}
 
               <Text style={[typography.titleLg, { color: themeColors.textPrimary }]}>
                 {displayedTitle}
@@ -575,9 +652,37 @@ export default function HomeScreen() {
             <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
               Sua semana
             </Text>
-            <Text style={[typography.metricSm, { color: themeColors.primary }]}>
-              {completedInWeekCount}/6
-            </Text>
+            <View style={styles.weekHeaderRight}>
+              <Text style={[typography.metricSm, { color: themeColors.primary }]}>
+                {completedInWeekCount}/{scheduledTrainingDaysCount}
+              </Text>
+              <MotionPressable
+                preset="chip"
+                sound="click"
+                haptic="selection"
+                borderRadius={radii.pill}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                onPress={() => router.push('/my-workouts?tab=week')}
+                contentStyle={[
+                  styles.weekEditPill,
+                  {
+                    backgroundColor: themeColors.primarySoft,
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Montar ou editar treinos da semana"
+              >
+                <Ionicons
+                  name="create-outline"
+                  size={13}
+                  color={themeColors.primary}
+                  importantForAccessibility="no"
+                />
+                <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                  Montar
+                </Text>
+              </MotionPressable>
+            </View>
           </View>
 
           <View style={styles.weekStrip}>
@@ -677,6 +782,46 @@ export default function HomeScreen() {
           </View>
         </View>
 
+        {/* Quick Shortcut to Custom Workouts & Weekly Builder */}
+        <MotionPressable
+          preset="card"
+          sound="click"
+          borderRadius={radii.lg}
+          onPress={() => router.push('/my-workouts')}
+          contentStyle={[
+            styles.shortcutCard,
+            cardElevation,
+            {
+              backgroundColor: themeColors.surface,
+              borderColor: themeColors.borderSubtle,
+            },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir Meus Treinos e Montar Semana"
+        >
+          <View
+            style={[
+              styles.squircleIcon,
+              { backgroundColor: themeColors.primarySoft },
+            ]}
+          >
+            <Ionicons name="create-outline" size={22} color={themeColors.primary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
+              Meus Treinos & Semana
+            </Text>
+            <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
+              {customWorkouts.length > 0
+                ? `${customWorkouts.length} ${
+                    customWorkouts.length === 1 ? 'treino criado' : 'treinos criados'
+                  } · Personalize qualquer dia`
+                : 'Crie seus próprios treinos e monte sua semana'}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={themeColors.textMuted} />
+        </MotionPressable>
+
         {/* Quick Shortcut to Library */}
         <MotionPressable
           preset="card"
@@ -718,6 +863,10 @@ export default function HomeScreen() {
         visible={chooseModalVisible}
         onClose={() => setChooseModalVisible(false)}
         onSelectDay={handleSelectOtherWorkout}
+        onOpenMyWorkouts={() => {
+          setChooseModalVisible(false);
+          router.push('/my-workouts');
+        }}
       />
     </View>
   );
@@ -849,6 +998,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  weekHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  weekEditPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    minHeight: 36,
   },
   weekStrip: {
     flexDirection: 'row',

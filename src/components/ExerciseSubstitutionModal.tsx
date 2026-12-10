@@ -17,6 +17,7 @@ import { MotionPressable } from './MotionPressable';
 interface Props {
   visible: boolean;
   exerciseId: string;
+  allowWeekScope?: boolean;
   onClose: () => void;
   onSelect: (newExerciseId: string, scope: 'today' | 'week') => void;
 }
@@ -24,11 +25,13 @@ interface Props {
 export const ExerciseSubstitutionModal: React.FC<Props> = ({
   visible,
   exerciseId,
+  allowWeekScope = true,
   onClose,
   onSelect,
 }) => {
   const { themeColors, reduceMotionEnabled, profile } = useApp();
   const [scope, setScope] = useState<'today' | 'week'>('today');
+  const effectiveScope: 'today' | 'week' = allowWeekScope ? scope : 'today';
 
   const currentExercise = getExerciseById(exerciseId);
   const alternatives = findExerciseAlternatives(
@@ -45,7 +48,12 @@ export const ExerciseSubstitutionModal: React.FC<Props> = ({
       accessibilityViewIsModal={true}
     >
       <View style={[styles.backdrop, { backgroundColor: themeColors.backdrop }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+          accessible={false}
+          importantForAccessibility="no"
+        />
 
         <View
           style={[
@@ -56,7 +64,11 @@ export const ExerciseSubstitutionModal: React.FC<Props> = ({
             },
           ]}
         >
-          <View style={[styles.dragHandle, { backgroundColor: themeColors.border }]} />
+          <View
+            style={[styles.dragHandle, { backgroundColor: themeColors.border }]}
+            accessible={false}
+            importantForAccessibility="no"
+          />
 
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
@@ -92,69 +104,75 @@ export const ExerciseSubstitutionModal: React.FC<Props> = ({
           </View>
 
           {/* Scope selector */}
-          <View style={styles.scopeRow}>
-            <MotionPressable
-              preset="chip"
-              haptic="selection"
-              style={{ flex: 1 }}
-              borderRadius={radii.md}
-              onPress={() => setScope('today')}
-              contentStyle={[
-                styles.scopeChip,
-                {
-                  backgroundColor:
-                    scope === 'today' ? themeColors.primary : themeColors.surfaceElevated,
-                  borderColor:
-                    scope === 'today' ? themeColors.primary : themeColors.borderSubtle,
-                },
-              ]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: scope === 'today' }}
-            >
-              <Text
-                style={[
-                  typography.labelSm,
+          {allowWeekScope && (
+            <View style={styles.scopeRow}>
+              <MotionPressable
+                preset="chip"
+                haptic="selection"
+                style={{ flex: 1 }}
+                borderRadius={radii.md}
+                onPress={() => setScope('today')}
+                contentStyle={[
+                  styles.scopeChip,
                   {
-                    color:
-                      scope === 'today' ? themeColors.primaryContrast : themeColors.textPrimary,
+                    backgroundColor:
+                      effectiveScope === 'today' ? themeColors.primary : themeColors.surfaceElevated,
+                    borderColor:
+                      effectiveScope === 'today' ? themeColors.primary : themeColors.borderSubtle,
                   },
                 ]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: effectiveScope === 'today' }}
               >
-                Apenas hoje
-              </Text>
-            </MotionPressable>
+                <Text
+                  style={[
+                    typography.labelSm,
+                    {
+                      color:
+                        effectiveScope === 'today'
+                          ? themeColors.primaryContrast
+                          : themeColors.textPrimary,
+                    },
+                  ]}
+                >
+                  Apenas hoje
+                </Text>
+              </MotionPressable>
 
-            <MotionPressable
-              preset="chip"
-              haptic="selection"
-              style={{ flex: 1 }}
-              borderRadius={radii.md}
-              onPress={() => setScope('week')}
-              contentStyle={[
-                styles.scopeChip,
-                {
-                  backgroundColor:
-                    scope === 'week' ? themeColors.primary : themeColors.surfaceElevated,
-                  borderColor:
-                    scope === 'week' ? themeColors.primary : themeColors.borderSubtle,
-                },
-              ]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: scope === 'week' }}
-            >
-              <Text
-                style={[
-                  typography.labelSm,
+              <MotionPressable
+                preset="chip"
+                haptic="selection"
+                style={{ flex: 1 }}
+                borderRadius={radii.md}
+                onPress={() => setScope('week')}
+                contentStyle={[
+                  styles.scopeChip,
                   {
-                    color:
-                      scope === 'week' ? themeColors.primaryContrast : themeColors.textPrimary,
+                    backgroundColor:
+                      effectiveScope === 'week' ? themeColors.primary : themeColors.surfaceElevated,
+                    borderColor:
+                      effectiveScope === 'week' ? themeColors.primary : themeColors.borderSubtle,
                   },
                 ]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: effectiveScope === 'week' }}
               >
-                Para toda a semana
-              </Text>
-            </MotionPressable>
-          </View>
+                <Text
+                  style={[
+                    typography.labelSm,
+                    {
+                      color:
+                        effectiveScope === 'week'
+                          ? themeColors.primaryContrast
+                          : themeColors.textPrimary,
+                    },
+                  ]}
+                >
+                  Para toda a semana
+                </Text>
+              </MotionPressable>
+            </View>
+          )}
 
           <ScrollView contentContainerStyle={styles.list}>
             {alternatives.length === 0 ? (
@@ -175,7 +193,7 @@ export const ExerciseSubstitutionModal: React.FC<Props> = ({
                   preset="card"
                   sound="click"
                   borderRadius={radii.lg}
-                  onPress={() => onSelect(alt.id, scope)}
+                  onPress={() => onSelect(alt.id, effectiveScope)}
                   contentStyle={[
                     styles.altCard,
                     {

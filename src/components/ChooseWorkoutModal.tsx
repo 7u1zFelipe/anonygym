@@ -1,5 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
+  AccessibilityInfo,
+  findNodeHandle,
   Modal,
   Pressable,
   ScrollView,
@@ -7,8 +9,14 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
+import {
+  buildDayPlanFromCustomWorkout,
+  getDayPlanSource,
+  WEEKDAY_ORDER,
+} from '../services/customWorkouts';
 import {
   addDaysToDateKey,
   getWeekdayNamePT,
@@ -22,15 +30,36 @@ import { MotionPressable } from './MotionPressable';
 interface Props {
   visible: boolean;
   onClose: () => void;
-  onSelectDay: (dayPlan: DayPlan) => void;
+  onSelectDay: (dayPlan: DayPlan, isAdHocCustom?: boolean) => void;
+  onOpenMyWorkouts?: () => void;
 }
 
 export const ChooseWorkoutModal: React.FC<Props> = ({
   visible,
   onClose,
   onSelectDay,
+  onOpenMyWorkouts,
 }) => {
-  const { themeColors, reduceMotionEnabled, weeklyPlan, history, activeSession } = useApp();
+  const insets = useSafeAreaInsets();
+  const {
+    themeColors,
+    reduceMotionEnabled,
+    weeklyPlan,
+    customWorkouts,
+    history,
+    activeSession,
+  } = useApp();
+
+  const titleRef = useRef<React.ComponentRef<typeof Text>>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    const timer = setTimeout(() => {
+      const tag = findNodeHandle(titleRef.current);
+      if (tag) AccessibilityInfo.setAccessibilityFocus(tag);
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [visible]);
 
   const now = useMemo(() => new Date(), []);
   const todayKey = toLocalDateKey(now);
@@ -39,15 +68,25 @@ export const ChooseWorkoutModal: React.FC<Props> = ({
 
   const trainableDays = useMemo(() => {
     if (!weeklyPlan) return [];
-    return weeklyPlan.days
-      .filter((d) => !d.isRest && d.exercises.length > 0)
-      .sort((a, b) => a.dayOfWeek - b.dayOfWeek);
+    return WEEKDAY_ORDER.map((dow) =>
+      weeklyPlan.days.find((d) => d.dayOfWeek === dow)
+    ).filter((d): d is DayPlan => Boolean(d && !d.isRest && d.exercises.length > 0));
   }, [weeklyPlan]);
+
+  // Custom workouts not already scheduled in any day of the current week (avoid duplicates)
+  const unassignedCustomWorkouts = useMemo(() => {
+    const assignedIds = new Set(
+      trainableDays
+        .filter((d) => getDayPlanSource(d) === 'custom' && d.customWorkoutId)
+        .map((d) => d.customWorkoutId!)
+    );
+    return customWorkouts.filter((cw) => !assignedIds.has(cw.id));
+  }, [trainableDays, customWorkouts]);
 
   const weekStatusByDow = useMemo(() => {
     const map: Record<number, { completed: boolean; missed: boolean }> = {};
-    for (let idx = 0; idx < 6; idx++) {
-      const dow = idx + 1;
+    for (let idx = 0; idx < 7; idx++) {
+      const dow = WEEKDAY_ORDER[idx];
       const dateKey = addDaysToDateKey(weekStartKey, idx);
       const doneInHistory = history.some(
         (h) => h.dateKey >= weekStartKey && h.dateKey <= todayKey && h.dayOfWeek === dow
@@ -62,6 +101,9 @@ export const ChooseWorkoutModal: React.FC<Props> = ({
 
   if (!visible) return null;
 
+  const hasAnyOptions =
+    trainableDays.length > 0 || unassignedCustomWorkouts.length > 0;
+
   return (
     <Modal
       visible={visible}
@@ -71,7 +113,12 @@ export const ChooseWorkoutModal: React.FC<Props> = ({
       accessibilityViewIsModal={true}
     >
       <View style={[styles.backdrop, { backgroundColor: themeColors.backdrop }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+          accessible={false}
+          importantForAccessibility="no"
+        />
 
         <View
           style={[
@@ -79,24 +126,30 @@ export const ChooseWorkoutModal: React.FC<Props> = ({
             {
               backgroundColor: themeColors.surface,
               borderColor: themeColors.borderSubtle,
+              paddingBottom: Math.max(spacing.lg, insets.bottom),
             },
           ]}
         >
-          <View style={[styles.dragHandle, { backgroundColor: themeColors.border }]} />
+          <View
+            style={[styles.dragHandle, { backgroundColor: themeColors.border }]}
+            accessible={false}
+            importantForAccessibility="no"
+          />
 
           <View style={styles.header}>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, gap: 2 }}>
               <Text style={[typography.kicker, { color: themeColors.primary }]}>
-                Rotina semanal
+                Rotina e personalizados
               </Text>
               <Text
+                ref={titleRef}
                 style={[typography.titleLg, { color: themeColors.textPrimary }]}
                 accessibilityRole="header"
               >
                 Escolher outro treino
               </Text>
               <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
-                Selecione qualquer treino da sua programação para fazer hoje.
+                Escolha um treino da semana ou um dos seus treinos personalizados para fazer hoje.
               </Text>
             </View>
             <MotionPressable
@@ -107,7 +160,7 @@ export const ChooseWorkoutModal: React.FC<Props> = ({
                 styles.closeBtn,
                 {
                   backgroundColor: themeColors.surfaceElevated,
-                  borderColor: themeColors.borderSubtle,
+                  borderColor: themeColors.border,
                 },
               ]}
               accessibilityRole="button"
@@ -118,118 +171,305 @@ export const ChooseWorkoutModal: React.FC<Props> = ({
           </View>
 
           <ScrollView contentContainerStyle={styles.list}>
-            {trainableDays.length === 0 ? (
+            {!hasAnyOptions ? (
               <View style={styles.emptyBox}>
+                <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
+                  Nenhum treino disponível
+                </Text>
                 <Text
                   style={[
                     typography.bodyMd,
                     { color: themeColors.textSecondary, textAlign: 'center' },
                   ]}
                 >
-                  Nenhum treino disponível no plano atual. Verifique suas preferências no Perfil.
+                  Todos os dias estão como descanso e você ainda não criou treinos personalizados.
                 </Text>
               </View>
             ) : (
-              trainableDays.map((day) => {
-                const isActive =
-                  activeSession?.dateKey === todayKey &&
-                  activeSession.dayOfWeek === day.dayOfWeek;
-                const isToday = day.dayOfWeek === todayDow;
-                const weekState = weekStatusByDow[day.dayOfWeek];
+              <>
+                {trainableDays.length > 0 && (
+                  <View style={styles.section}>
+                    <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
+                      Da sua semana
+                    </Text>
 
-                let badgeText: string | null = null;
-                let badgeColor = themeColors.primary;
-                let badgeBg = themeColors.primarySoft;
-                if (isActive) {
-                  badgeText = 'Em andamento';
-                  badgeColor = themeColors.warning;
-                  badgeBg = themeColors.warningSoft;
-                } else if (isToday) {
-                  badgeText = 'Hoje';
-                  badgeColor = themeColors.primary;
-                  badgeBg = themeColors.primarySoft;
-                } else if (weekState?.completed) {
-                  badgeText = 'Concluído';
-                  badgeColor = themeColors.success;
-                  badgeBg = themeColors.successSoft;
-                } else if (weekState?.missed) {
-                  badgeText = 'Pendente';
-                  badgeColor = themeColors.danger;
-                  badgeBg = themeColors.dangerSoft;
-                }
+                    {trainableDays.map((day) => {
+                      const isActive =
+                        activeSession?.dateKey === todayKey &&
+                        !activeSession.isAdHocCustom &&
+                        activeSession.dayOfWeek === day.dayOfWeek;
+                      const isToday = day.dayOfWeek === todayDow;
+                      const weekState = weekStatusByDow[day.dayOfWeek];
+                      const isCustom = getDayPlanSource(day) === 'custom';
 
-                return (
-                  <MotionPressable
-                    key={day.dayOfWeek}
-                    preset="card"
-                    sound="click"
-                    borderRadius={radii.lg}
-                    onPress={() => onSelectDay(day)}
-                    contentStyle={[
-                      styles.dayCard,
-                      {
-                        backgroundColor: isToday
-                          ? themeColors.surfaceAccent
-                          : themeColors.surfaceElevated,
-                        borderColor: isToday
-                          ? themeColors.primary
-                          : themeColors.borderSubtle,
-                      },
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${getWeekdayNamePT(day.dayOfWeek)}, ${day.title}, ${
-                      day.exercises.length
-                    } exercícios, aproximadamente ${day.estimatedMinutes} minutos`}
-                  >
-                    <View style={styles.cardContent}>
-                      <View style={styles.cardTopRow}>
-                        <Text
-                          style={[typography.kicker, { color: themeColors.primary }]}
-                          numberOfLines={1}
+                      let badgeText: string | null = null;
+                      let badgeColor = themeColors.primary;
+                      let badgeBg = themeColors.primarySoft;
+                      if (isActive) {
+                        badgeText = 'Em andamento';
+                        badgeColor = themeColors.warning;
+                        badgeBg = themeColors.warningSoft;
+                      } else if (isToday) {
+                        badgeText = 'Hoje';
+                        badgeColor = themeColors.primary;
+                        badgeBg = themeColors.primarySoft;
+                      } else if (weekState?.completed) {
+                        badgeText = 'Concluído';
+                        badgeColor = themeColors.success;
+                        badgeBg = themeColors.successSoft;
+                      } else if (weekState?.missed) {
+                        badgeText = 'Pendente';
+                        badgeColor = themeColors.danger;
+                        badgeBg = themeColors.dangerSoft;
+                      }
+
+                      return (
+                        <MotionPressable
+                          key={day.dayOfWeek}
+                          preset="card"
+                          sound="click"
+                          borderRadius={radii.lg}
+                          onPress={() => onSelectDay(day, false)}
+                          contentStyle={[
+                            styles.dayCard,
+                            {
+                              backgroundColor: isToday
+                                ? themeColors.surfaceAccent
+                                : themeColors.surfaceElevated,
+                              borderColor: isToday
+                                ? themeColors.primary
+                                : themeColors.borderSubtle,
+                            },
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${getWeekdayNamePT(day.dayOfWeek)}${
+                            badgeText ? `, ${badgeText}` : ''
+                          }, ${day.title}, treino ${
+                            isCustom ? 'personalizado' : 'do app'
+                          }, ${day.exercises.length} exercícios, aproximadamente ${
+                            day.estimatedMinutes
+                          } minutos`}
                         >
-                          {getWeekdayNamePT(day.dayOfWeek)}
-                        </Text>
-                        {badgeText && (
-                          <View style={[styles.badge, { backgroundColor: badgeBg }]}>
+                          <View style={styles.cardContent}>
+                            <View style={styles.cardTopRow}>
+                              <Text
+                                style={[typography.kicker, { color: themeColors.primary }]}
+                                numberOfLines={1}
+                              >
+                                {getWeekdayNamePT(day.dayOfWeek)}
+                              </Text>
+                              <View style={styles.badgesGroup}>
+                                {isCustom && (
+                                  <View
+                                    style={[
+                                      styles.badge,
+                                      { backgroundColor: themeColors.primarySoft },
+                                    ]}
+                                  >
+                                    <Ionicons
+                                      name="sparkles-outline"
+                                      size={11}
+                                      color={themeColors.primary}
+                                      importantForAccessibility="no"
+                                    />
+                                    <Text
+                                      style={[
+                                        typography.caption,
+                                        { color: themeColors.primary, fontWeight: '700' },
+                                      ]}
+                                    >
+                                      Personalizado
+                                    </Text>
+                                  </View>
+                                )}
+                                {badgeText && (
+                                  <View style={[styles.badge, { backgroundColor: badgeBg }]}>
+                                    <Text
+                                      style={[
+                                        typography.caption,
+                                        { color: badgeColor, fontWeight: '700' },
+                                      ]}
+                                    >
+                                      {badgeText}
+                                    </Text>
+                                  </View>
+                                )}
+                              </View>
+                            </View>
+
                             <Text
-                              style={[
-                                typography.caption,
-                                { color: badgeColor, fontWeight: '700' },
-                              ]}
+                              style={[typography.titleMd, { color: themeColors.textPrimary }]}
+                              numberOfLines={2}
                             >
-                              {badgeText}
+                              {day.title}
+                            </Text>
+
+                            <Text
+                              style={[typography.metricSm, { color: themeColors.textSecondary }]}
+                              numberOfLines={1}
+                            >
+                              {day.muscleGroups.join(' · ')} — {day.exercises.length} ex · ~
+                              {day.estimatedMinutes} min
                             </Text>
                           </View>
-                        )}
-                      </View>
 
-                      <Text
-                        style={[typography.titleMd, { color: themeColors.textPrimary }]}
-                        numberOfLines={2}
-                      >
-                        {day.title}
-                      </Text>
+                          <View
+                            style={[
+                              styles.playPill,
+                              { backgroundColor: themeColors.primarySoft },
+                            ]}
+                            accessible={false}
+                            importantForAccessibility="no-hide-descendants"
+                          >
+                            <Ionicons name="play" size={16} color={themeColors.primary} />
+                          </View>
+                        </MotionPressable>
+                      );
+                    })}
+                  </View>
+                )}
 
-                      <Text
-                        style={[typography.metricSm, { color: themeColors.textSecondary }]}
-                        numberOfLines={1}
-                      >
-                        {day.muscleGroups.join(' · ')} — {day.exercises.length} ex · ~
-                        {day.estimatedMinutes} min
-                      </Text>
-                    </View>
+                {unassignedCustomWorkouts.length > 0 && (
+                  <View style={styles.section}>
+                    <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
+                      Meus treinos
+                    </Text>
 
-                    <View
-                      style={[
-                        styles.playPill,
-                        { backgroundColor: themeColors.primarySoft },
-                      ]}
-                    >
-                      <Ionicons name="play" size={16} color={themeColors.primary} />
-                    </View>
-                  </MotionPressable>
-                );
-              })
+                    {unassignedCustomWorkouts.map((cw) => {
+                      const isActive =
+                        activeSession?.dateKey === todayKey &&
+                        Boolean(activeSession.isAdHocCustom) &&
+                        activeSession.sourceCustomWorkoutId === cw.id;
+
+                      return (
+                        <MotionPressable
+                          key={cw.id}
+                          preset="card"
+                          sound="click"
+                          borderRadius={radii.lg}
+                          onPress={() =>
+                            onSelectDay(buildDayPlanFromCustomWorkout(-1, cw), true)
+                          }
+                          contentStyle={[
+                            styles.dayCard,
+                            {
+                              backgroundColor: isActive
+                                ? themeColors.surfaceAccent
+                                : themeColors.surfaceElevated,
+                              borderColor: isActive
+                                ? themeColors.primary
+                                : themeColors.borderSubtle,
+                            },
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${cw.name}, treino personalizado${
+                            isActive ? ', em andamento' : ''
+                          }, ${cw.exercises.length} exercícios, aproximadamente ${
+                            cw.estimatedMinutes
+                          } minutos`}
+                        >
+                          <View style={styles.cardContent}>
+                            <View style={styles.cardTopRow}>
+                              <View
+                                style={[
+                                  styles.badge,
+                                  { backgroundColor: themeColors.primarySoft },
+                                ]}
+                              >
+                                <Ionicons
+                                  name="sparkles-outline"
+                                  size={11}
+                                  color={themeColors.primary}
+                                  importantForAccessibility="no"
+                                />
+                                <Text
+                                  style={[
+                                    typography.caption,
+                                    { color: themeColors.primary, fontWeight: '700' },
+                                  ]}
+                                >
+                                  Personalizado
+                                </Text>
+                              </View>
+                              {isActive && (
+                                <View
+                                  style={[
+                                    styles.badge,
+                                    { backgroundColor: themeColors.warningSoft },
+                                  ]}
+                                >
+                                  <Text
+                                    style={[
+                                      typography.caption,
+                                      { color: themeColors.warning, fontWeight: '700' },
+                                    ]}
+                                  >
+                                    Em andamento
+                                  </Text>
+                                </View>
+                              )}
+                            </View>
+
+                            <Text
+                              style={[typography.titleMd, { color: themeColors.textPrimary }]}
+                              numberOfLines={2}
+                            >
+                              {cw.name}
+                            </Text>
+
+                            <Text
+                              style={[typography.metricSm, { color: themeColors.textSecondary }]}
+                              numberOfLines={1}
+                            >
+                              {cw.muscleGroups.join(' · ')} — {cw.exercises.length} ex · ~
+                              {cw.estimatedMinutes} min
+                            </Text>
+                          </View>
+
+                          <View
+                            style={[
+                              styles.playPill,
+                              { backgroundColor: themeColors.primarySoft },
+                            ]}
+                            accessible={false}
+                            importantForAccessibility="no-hide-descendants"
+                          >
+                            <Ionicons name="play" size={16} color={themeColors.primary} />
+                          </View>
+                        </MotionPressable>
+                      );
+                    })}
+                  </View>
+                )}
+              </>
+            )}
+
+            {onOpenMyWorkouts && (
+              <MotionPressable
+                preset="primaryCta"
+                sound="click"
+                borderRadius={radii.lg}
+                onPress={onOpenMyWorkouts}
+                contentStyle={[
+                  styles.manageBtn,
+                  {
+                    backgroundColor: themeColors.surfaceAccent,
+                    borderColor: themeColors.primary,
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Criar treino personalizado ou montar semana"
+              >
+                <Ionicons
+                  name="create-outline"
+                  size={18}
+                  color={themeColors.primary}
+                  importantForAccessibility="no"
+                />
+                <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                  Criar treino ou montar semana
+                </Text>
+              </MotionPressable>
             )}
           </ScrollView>
         </View>
@@ -244,13 +484,12 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
-    maxHeight: '84%',
+    maxHeight: '86%',
     borderTopLeftRadius: radii.xl,
     borderTopRightRadius: radii.xl,
     borderTopWidth: borders.thin,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    paddingBottom: spacing.lg,
     gap: spacing.md,
   },
   dragHandle: {
@@ -265,15 +504,18 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   closeBtn: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     borderWidth: borders.thin,
     alignItems: 'center',
     justifyContent: 'center',
   },
   list: {
-    gap: spacing.sm,
+    gap: spacing.md,
     paddingBottom: spacing.xl,
+  },
+  section: {
+    gap: spacing.xs,
   },
   dayCard: {
     minHeight: 78,
@@ -291,9 +533,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
     gap: spacing.xs,
   },
+  badgesGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: spacing.xs,
     paddingVertical: 2,
     borderRadius: radii.pill,
@@ -308,5 +559,15 @@ const styles = StyleSheet.create({
   emptyBox: {
     padding: spacing.xl,
     alignItems: 'center',
+    gap: spacing.xs,
+  },
+  manageBtn: {
+    minHeight: 50,
+    borderWidth: borders.focus,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
   },
 });

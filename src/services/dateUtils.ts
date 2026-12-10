@@ -75,9 +75,12 @@ export function getGreetingPT(
   isCompletedToday: boolean = false,
   isRestDay: boolean = false
 ): { title: string; subtitle: string } {
-  if (isRestDay) {
+  if (isRestDay && !isCompletedToday) {
     return {
-      title: 'Domingo é dia de descanso',
+      title:
+        date.getDay() === 0
+          ? 'Domingo é dia de descanso'
+          : 'Hoje é dia de descanso',
       subtitle:
         'Seu corpo constrói força na recuperação. Aproveite para descansar.',
     };

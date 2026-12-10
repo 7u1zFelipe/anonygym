@@ -17,6 +17,18 @@ import {
   checkForAppUpdate,
   UpdateCheckResult,
 } from '../services/appUpdate';
+import {
+  applyDayAssignment,
+  buildDayPlanFromAppPreset,
+  buildDayPlanFromCustomWorkout,
+  buildRestDayPlan,
+  createCustomWorkout,
+  duplicateCustomWorkout,
+  mergeRegeneratedWeek,
+  removeCustomWorkoutFromWeeklyPlan,
+  syncCustomWorkoutIntoWeeklyPlan,
+  updateCustomWorkout,
+} from '../services/customWorkouts';
 import { toLocalDateKey } from '../services/dateUtils';
 import {
   cancelScheduledNotification,
@@ -45,8 +57,10 @@ import { colors, ColorTokens } from '../theme/tokens';
 import {
   ActiveWorkoutSession,
   AppSettings,
+  CustomWorkout,
   DayPlan,
   ExerciseExecutionSnapshot,
+  PlannedExercise,
   RestTimerState,
   UserProfile,
   WeeklyPlan,
@@ -80,10 +94,17 @@ export interface RestTimerContextValue {
   skipRest: () => Promise<void>;
 }
 
+export type DayAssignmentSelection =
+  | { kind: 'custom'; customWorkoutId: string }
+  | { kind: 'app'; presetDayOfWeek: number }
+  | { kind: 'rest' };
+
 interface AppContextValue {
   isHydrated: boolean;
   profile: UserProfile | null;
   weeklyPlan: WeeklyPlan | null;
+  presetWeeklyPlan: WeeklyPlan | null;
+  customWorkouts: CustomWorkout[];
   history: WorkoutHistoryEntry[];
   weights: WeightEntry[];
   activeSession: ActiveWorkoutSession | null;
@@ -104,13 +125,27 @@ interface AppContextValue {
   completeOnboarding: (profileData: Omit<UserProfile, 'onboardingCompleted' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   updateProfileAndRegenerate: (
     profileData: Omit<UserProfile, 'onboardingCompleted' | 'createdAt' | 'updatedAt'>,
-    discardInProgress?: boolean
+    discardInProgress?: boolean,
+    preserveCustomDays?: boolean
   ) => Promise<void>;
-  regenerateWeek: () => Promise<void>;
+  regenerateWeek: (preserveCustomDays?: boolean) => Promise<void>;
+  saveCustomWorkout: (
+    draft: { id?: string; name: string; exercises: PlannedExercise[] },
+    options?: { assignToDayOfWeek?: number; replaceActiveIfMatching?: boolean }
+  ) => Promise<CustomWorkout>;
+  duplicateCustomWorkoutById: (id: string) => Promise<CustomWorkout | null>;
+  deleteCustomWorkout: (id: string, discardActiveIfMatching?: boolean) => Promise<void>;
+  assignDayWorkout: (
+    dayOfWeek: number,
+    selection: DayAssignmentSelection,
+    discardActiveIfToday?: boolean
+  ) => Promise<void>;
+  restoreDefaultWeek: (discardActive?: boolean) => Promise<void>;
   startOrResumeWorkout: (
     dayPlan: DayPlan,
     dateKey?: string,
-    forceReplace?: boolean
+    forceReplace?: boolean,
+    options?: { isAdHocCustom?: boolean }
   ) => Promise<void>;
   toggleSetCompleted: (exerciseIndex: number, setIndex: number) => void;
   setCurrentExerciseIndex: (index: number) => void;
@@ -137,6 +172,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isHydrated, setIsHydrated] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [weeklyPlan, setWeeklyPlan] = useState<WeeklyPlan | null>(null);
+  const [presetWeeklyPlan, setPresetWeeklyPlan] = useState<WeeklyPlan | null>(null);
+  const [customWorkouts, setCustomWorkouts] = useState<CustomWorkout[]>([]);
   const [history, setHistory] = useState<WorkoutHistoryEntry[]>([]);
   const [weights, setWeights] = useState<WeightEntry[]>([]);
   const [activeSession, setActiveSession] = useState<ActiveWorkoutSession | null>(null);
@@ -289,6 +326,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       setProfile(data.profile);
       setWeeklyPlan(data.weeklyPlan);
+      const resolvedPreset = data.presetWeeklyPlan ?? data.weeklyPlan;
+      setPresetWeeklyPlan(resolvedPreset);
+      if (!data.presetWeeklyPlan && resolvedPreset) {
+        storage.savePresetWeeklyPlan(resolvedPreset);
+      }
+      setCustomWorkouts(data.customWorkouts);
       setHistory(data.history);
       setWeights(data.weights);
       setActiveSession(data.activeSession);
@@ -474,11 +517,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       setProfile(newProfile);
       setWeeklyPlan(plan);
+      setPresetWeeklyPlan(plan);
       setWeights([initialWeight]);
 
       await Promise.all([
         storage.saveProfile(newProfile),
         storage.saveWeeklyPlan(plan),
+        storage.savePresetWeeklyPlan(plan),
         storage.saveWeights([initialWeight]),
       ]);
     },
@@ -488,7 +533,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateProfileAndRegenerate = useCallback(
     async (
       profileData: Omit<UserProfile, 'onboardingCompleted' | 'createdAt' | 'updatedAt'>,
-      discardInProgress: boolean = false
+      discardInProgress: boolean = false,
+      preserveCustomDays: boolean = false
     ) => {
       const nowIso = new Date().toISOString();
       const updatedProfile: UserProfile = {
@@ -498,45 +544,261 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updatedAt: nowIso,
       };
       const nextWeekNum = (weeklyPlan?.weekNumber ?? 0) + 1;
-      const newPlan = generateWeeklyPlan(updatedProfile, nextWeekNum, settingsRef.current.defaultRestSec);
+      const newPresetPlan = generateWeeklyPlan(
+        updatedProfile,
+        nextWeekNum,
+        settingsRef.current.defaultRestSec
+      );
+      const nextWeeklyPlan = mergeRegeneratedWeek(
+        newPresetPlan,
+        weeklyPlan,
+        preserveCustomDays
+      );
 
       setProfile(updatedProfile);
-      setWeeklyPlan(newPlan);
+      setPresetWeeklyPlan(newPresetPlan);
+      setWeeklyPlan(nextWeeklyPlan);
 
       const writes: Promise<unknown>[] = [
         storage.saveProfile(updatedProfile),
-        storage.saveWeeklyPlan(newPlan),
+        storage.savePresetWeeklyPlan(newPresetPlan),
+        storage.saveWeeklyPlan(nextWeeklyPlan),
       ];
       if (discardInProgress) {
         setActiveSession(null);
+        await skipRest();
         writes.push(storage.saveActiveSession(null));
       }
       await Promise.all(writes);
     },
+    [profile, weeklyPlan, skipRest]
+  );
+
+  const regenerateWeek = useCallback(
+    async (preserveCustomDays: boolean = false) => {
+      if (!profile) return;
+      const nextWeekNum = (weeklyPlan?.weekNumber ?? 0) + 1;
+      const newPresetPlan = generateWeeklyPlan(
+        profile,
+        nextWeekNum,
+        settingsRef.current.defaultRestSec
+      );
+      const nextWeeklyPlan = mergeRegeneratedWeek(
+        newPresetPlan,
+        weeklyPlan,
+        preserveCustomDays
+      );
+      setPresetWeeklyPlan(newPresetPlan);
+      setWeeklyPlan(nextWeeklyPlan);
+      await Promise.all([
+        storage.savePresetWeeklyPlan(newPresetPlan),
+        storage.saveWeeklyPlan(nextWeeklyPlan),
+      ]);
+    },
     [profile, weeklyPlan]
   );
 
-  const regenerateWeek = useCallback(async () => {
-    if (!profile) return;
-    const nextWeekNum = (weeklyPlan?.weekNumber ?? 0) + 1;
-    const newPlan = generateWeeklyPlan(profile, nextWeekNum, settingsRef.current.defaultRestSec);
-    setWeeklyPlan(newPlan);
-    await storage.saveWeeklyPlan(newPlan);
-  }, [profile, weeklyPlan]);
+  const saveCustomWorkout = useCallback(
+    async (
+      draft: { id?: string; name: string; exercises: PlannedExercise[] },
+      options?: { assignToDayOfWeek?: number; replaceActiveIfMatching?: boolean }
+    ): Promise<CustomWorkout> => {
+      const existing = draft.id
+        ? customWorkouts.find((cw) => cw.id === draft.id)
+        : undefined;
+      const saved = existing
+        ? updateCustomWorkout(existing, draft.name, draft.exercises)
+        : createCustomWorkout(draft.name, draft.exercises);
+
+      const nextCustomWorkouts = existing
+        ? customWorkouts.map((cw) => (cw.id === saved.id ? saved : cw))
+        : [saved, ...customWorkouts];
+
+      let nextWeeklyPlan = weeklyPlan;
+      if (nextWeeklyPlan) {
+        nextWeeklyPlan = syncCustomWorkoutIntoWeeklyPlan(nextWeeklyPlan, saved);
+        if (options?.assignToDayOfWeek !== undefined) {
+          nextWeeklyPlan = applyDayAssignment(
+            nextWeeklyPlan,
+            options.assignToDayOfWeek,
+            buildDayPlanFromCustomWorkout(options.assignToDayOfWeek, saved)
+          );
+        }
+      }
+
+      setCustomWorkouts(nextCustomWorkouts);
+      const writes: Promise<unknown>[] = [storage.saveCustomWorkouts(nextCustomWorkouts)];
+
+      if (nextWeeklyPlan && nextWeeklyPlan !== weeklyPlan) {
+        setWeeklyPlan(nextWeeklyPlan);
+        writes.push(storage.saveWeeklyPlan(nextWeeklyPlan));
+      }
+
+      if (
+        options?.replaceActiveIfMatching &&
+        activeSession &&
+        activeSession.dateKey === toLocalDateKey() &&
+        (activeSession.sourceCustomWorkoutId === saved.id ||
+          (options.assignToDayOfWeek !== undefined &&
+            options.assignToDayOfWeek === new Date().getDay()))
+      ) {
+        setActiveSession(null);
+        await skipRest();
+        writes.push(storage.saveActiveSession(null));
+      }
+
+      await Promise.all(writes);
+      return saved;
+    },
+    [customWorkouts, weeklyPlan, activeSession, skipRest]
+  );
+
+  const duplicateCustomWorkoutById = useCallback(
+    async (id: string): Promise<CustomWorkout | null> => {
+      const source = customWorkouts.find((cw) => cw.id === id);
+      if (!source) return null;
+      const copy = duplicateCustomWorkout(source, customWorkouts);
+      const nextList = [copy, ...customWorkouts];
+      setCustomWorkouts(nextList);
+      await storage.saveCustomWorkouts(nextList);
+      return copy;
+    },
+    [customWorkouts]
+  );
+
+  const deleteCustomWorkout = useCallback(
+    async (id: string, discardActiveIfMatching: boolean = false) => {
+      const nextList = customWorkouts.filter((cw) => cw.id !== id);
+      setCustomWorkouts(nextList);
+
+      const writes: Promise<unknown>[] = [storage.saveCustomWorkouts(nextList)];
+
+      if (weeklyPlan) {
+        const nextWeekly = removeCustomWorkoutFromWeeklyPlan(
+          weeklyPlan,
+          id,
+          presetWeeklyPlan
+        );
+        if (nextWeekly !== weeklyPlan) {
+          setWeeklyPlan(nextWeekly);
+          writes.push(storage.saveWeeklyPlan(nextWeekly));
+        }
+      }
+
+      if (
+        discardActiveIfMatching &&
+        activeSession &&
+        activeSession.sourceCustomWorkoutId === id
+      ) {
+        setActiveSession(null);
+        await skipRest();
+        writes.push(storage.saveActiveSession(null));
+      }
+
+      await Promise.all(writes);
+    },
+    [customWorkouts, weeklyPlan, presetWeeklyPlan, activeSession, skipRest]
+  );
+
+  const assignDayWorkout = useCallback(
+    async (
+      dayOfWeek: number,
+      selection: DayAssignmentSelection,
+      discardActiveIfToday: boolean = false
+    ) => {
+      if (!weeklyPlan) return;
+
+      let nextDay: DayPlan | null = null;
+      if (selection.kind === 'rest') {
+        nextDay = buildRestDayPlan(dayOfWeek);
+      } else if (selection.kind === 'custom') {
+        const cw = customWorkouts.find((item) => item.id === selection.customWorkoutId);
+        if (!cw) return;
+        nextDay = buildDayPlanFromCustomWorkout(dayOfWeek, cw);
+      } else if (selection.kind === 'app') {
+        const basePlan =
+          presetWeeklyPlan ??
+          (profile
+            ? generateWeeklyPlan(
+                profile,
+                weeklyPlan.weekNumber,
+                settingsRef.current.defaultRestSec
+              )
+            : null);
+        const presetDay = basePlan?.days.find(
+          (d) => d.dayOfWeek === selection.presetDayOfWeek
+        );
+        if (!presetDay) return;
+        nextDay = buildDayPlanFromAppPreset(dayOfWeek, presetDay);
+      }
+
+      if (!nextDay) return;
+      const nextWeekly = applyDayAssignment(weeklyPlan, dayOfWeek, nextDay);
+      setWeeklyPlan(nextWeekly);
+
+      const writes: Promise<unknown>[] = [storage.saveWeeklyPlan(nextWeekly)];
+
+      if (discardActiveIfToday && activeSession && activeSession.dateKey === toLocalDateKey()) {
+        setActiveSession(null);
+        await skipRest();
+        writes.push(storage.saveActiveSession(null));
+      }
+
+      await Promise.all(writes);
+    },
+    [weeklyPlan, customWorkouts, presetWeeklyPlan, profile, activeSession, skipRest]
+  );
+
+  const restoreDefaultWeek = useCallback(
+    async (discardActive: boolean = false) => {
+      const restored =
+        presetWeeklyPlan ??
+        (profile
+          ? generateWeeklyPlan(
+              profile,
+              weeklyPlan?.weekNumber ?? 1,
+              settingsRef.current.defaultRestSec
+            )
+          : null);
+      if (!restored) return;
+
+      setWeeklyPlan(restored);
+      setPresetWeeklyPlan(restored);
+
+      const writes: Promise<unknown>[] = [
+        storage.saveWeeklyPlan(restored),
+        storage.savePresetWeeklyPlan(restored),
+      ];
+
+      if (discardActive && activeSession) {
+        setActiveSession(null);
+        await skipRest();
+        writes.push(storage.saveActiveSession(null));
+      }
+
+      await Promise.all(writes);
+    },
+    [presetWeeklyPlan, profile, weeklyPlan, activeSession, skipRest]
+  );
 
   const startOrResumeWorkout = useCallback(
     async (
       dayPlan: DayPlan,
       dateKey: string = toLocalDateKey(),
-      forceReplace: boolean = false
+      forceReplace: boolean = false,
+      options?: { isAdHocCustom?: boolean }
     ) => {
-      if (
-        !forceReplace &&
-        activeSession &&
-        activeSession.dateKey === dateKey &&
-        activeSession.dayOfWeek === dayPlan.dayOfWeek
-      ) {
-        return;
+      const isAdHoc = Boolean(options?.isAdHocCustom);
+      if (!forceReplace && activeSession && activeSession.dateKey === dateKey) {
+        const sameSession = isAdHoc
+          ? Boolean(activeSession.isAdHocCustom) &&
+            activeSession.sourceCustomWorkoutId === dayPlan.customWorkoutId
+          : !activeSession.isAdHocCustom &&
+            activeSession.dayOfWeek === dayPlan.dayOfWeek &&
+            activeSession.sourceCustomWorkoutId === dayPlan.customWorkoutId;
+        if (sameSession) {
+          return;
+        }
       }
       if (activeSession && activeSession.dateKey === dateKey) {
         await skipRest();
@@ -550,6 +812,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         currentExerciseIndex: 0,
         exercises: dayPlan.exercises,
         completedSetsByExercise: {},
+        sourceCustomWorkoutId: dayPlan.customWorkoutId,
+        isAdHocCustom: isAdHoc,
       };
       setActiveSession(session);
       await storage.saveActiveSession(session);
@@ -617,7 +881,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         await storage.saveActiveSession(updatedSession);
       }
 
-      if (scope === 'week' && weeklyPlan && activeSession) {
+      if (
+        scope === 'week' &&
+        weeklyPlan &&
+        activeSession &&
+        !activeSession.isAdHocCustom &&
+        !activeSession.sourceCustomWorkoutId
+      ) {
         const updatedDays = weeklyPlan.days.map((day) => {
           if (day.dayOfWeek !== activeSession.dayOfWeek) return day;
           const nextExercises = day.exercises.map((item, idx) => {
@@ -778,6 +1048,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await storage.clearAll();
     setProfile(null);
     setWeeklyPlan(null);
+    setPresetWeeklyPlan(null);
+    setCustomWorkouts([]);
     setHistory([]);
     setWeights([]);
     setActiveSession(null);
@@ -882,6 +1154,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isHydrated,
       profile,
       weeklyPlan,
+      presetWeeklyPlan,
+      customWorkouts,
       history,
       weights,
       activeSession,
@@ -900,6 +1174,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       completeOnboarding,
       updateProfileAndRegenerate,
       regenerateWeek,
+      saveCustomWorkout,
+      duplicateCustomWorkoutById,
+      deleteCustomWorkout,
+      assignDayWorkout,
+      restoreDefaultWeek,
       startOrResumeWorkout,
       toggleSetCompleted,
       setCurrentExerciseIndex,
@@ -917,6 +1196,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isHydrated,
       profile,
       weeklyPlan,
+      presetWeeklyPlan,
+      customWorkouts,
       history,
       weights,
       activeSession,
@@ -935,6 +1216,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       completeOnboarding,
       updateProfileAndRegenerate,
       regenerateWeek,
+      saveCustomWorkout,
+      duplicateCustomWorkoutById,
+      deleteCustomWorkout,
+      assignDayWorkout,
+      restoreDefaultWeek,
       startOrResumeWorkout,
       toggleSetCompleted,
       setCurrentExerciseIndex,

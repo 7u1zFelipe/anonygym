@@ -30,6 +30,8 @@ export type MuscleGroup =
 
 export type IntensityLevel = 'alta' | 'moderada' | 'leve';
 
+export type WorkoutSource = 'app' | 'custom' | 'rest';
+
 export interface UserProfile {
   age: number;
   weightKg: number;
@@ -78,6 +80,19 @@ export interface DayPlan {
   intensity: IntensityLevel;
   estimatedMinutes: number;
   exercises: PlannedExercise[];
+  source?: WorkoutSource;
+  customWorkoutId?: string;
+  presetDayOfWeek?: number;
+}
+
+export interface CustomWorkout {
+  id: string;
+  name: string;
+  exercises: PlannedExercise[];
+  muscleGroups: MuscleGroup[];
+  estimatedMinutes: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface WeeklyPlan {
@@ -121,6 +136,8 @@ export interface ActiveWorkoutSession {
   currentExerciseIndex: number;
   exercises: PlannedExercise[];
   completedSetsByExercise: Record<number, number[]>;
+  sourceCustomWorkoutId?: string;
+  isAdHocCustom?: boolean;
 }
 
 export interface RestTimerState {

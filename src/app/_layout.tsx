@@ -53,6 +53,18 @@ const RootNavigator = () => {
           }}
         />
         <Stack.Screen
+          name="my-workouts"
+          options={{
+            title: 'Treinos e Semana',
+          }}
+        />
+        <Stack.Screen
+          name="workout-editor"
+          options={{
+            title: 'Criar Treino',
+          }}
+        />
+        <Stack.Screen
           name="edit-profile"
           options={{
             title: 'Editar Perfil e Treino',

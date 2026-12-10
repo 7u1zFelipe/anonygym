@@ -484,6 +484,7 @@ export default function WorkoutExecutionScreen() {
       <ExerciseSubstitutionModal
         visible={subModalVisible}
         exerciseId={currentPlanned.exerciseId}
+        allowWeekScope={!activeSession.isAdHocCustom && !activeSession.sourceCustomWorkoutId}
         onClose={() => setSubModalVisible(false)}
         onSelect={async (newId, scope) => {
           await substituteExercise(currentIndex, newId, scope);
