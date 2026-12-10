@@ -1,0 +1,15 @@
+{
+  "tag_name": "v1.3.3",
+  "name": "AnonyGym v1.3.3",
+  "body": "## Correções da v1.3.3\n\n### Atualizador Sem Limite de Requisições (Fim do Erro 403)\n- Removida a dependência da API REST limitada do GitHub (`api.github.com`, 60 req/hora por IP) que causava o erro \"Muitas verificações em seguida\".\n- A busca de atualizações agora consulta diretamente a rota web oficial do GitHub Releases e o manifesto CDN do repositório — funcionando de forma instantânea e sem limite de taxa.\n\n### Incluído das versões anteriores (v1.3.2)\n- Bolinha de status do dia selecionado no Calendário preservando a cor real (verde, vermelho ou cinza).\n- Sons dos botões no Android funcionando mesmo em modo Vibração/Silencioso com novos áudios remasterizados em 44,1 kHz.",
+  "draft": false,
+  "prerelease": false,
+  "html_url": "https://github.com/7u1zFelipe/anonygym/releases/tag/v1.3.3",
+  "published_at": "2026-12-10T03:15:00Z",
+  "assets": [
+    {
+      "name": "AnonyGym.apk",
+      "browser_download_url": "https://github.com/7u1zFelipe/anonygym/releases/download/v1.3.3/AnonyGym.apk"
+    }
+  ]
+}

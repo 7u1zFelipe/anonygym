@@ -1,7 +1,9 @@
 import {
+  buildFallbackReleasePayload,
   calculateDownloadProgress,
   checkForAppUpdate,
   compareSemVer,
+  extractTagFromReleaseUrl,
   formatBytesToMB,
   formatDownloadProgressText,
   getApkFileName,
@@ -140,12 +142,15 @@ describe('appUpdate service', () => {
       expect(res.status).toBe('update-available');
     });
 
-    it('handles 403/429 rate-limit and offline errors without throwing', async () => {
+    it('handles 403/429 rate-limit on explicit API endpoint and offline errors without throwing', async () => {
       const rateLimitFetch = jest.fn().mockResolvedValue({
         ok: false,
         status: 429,
       }) as unknown as typeof fetch;
-      const resRate = await checkForAppUpdate('1.0.0', { fetchImpl: rateLimitFetch });
+      const resRate = await checkForAppUpdate('1.0.0', {
+        fetchImpl: rateLimitFetch,
+        endpointUrl: 'https://api.github.com/repos/7u1zFelipe/anonygym/releases/latest',
+      });
       expect(resRate.status).toBe('error');
       if (resRate.status === 'error') {
         expect(resRate.reason).toBe('rate-limited');
@@ -156,6 +161,123 @@ describe('appUpdate service', () => {
       expect(resOffline.status).toBe('error');
       if (resOffline.status === 'error') {
         expect(resOffline.reason).toBe('offline');
+      }
+    });
+
+    it('succeeds via web release JSON + raw manifest even when api.github.com is rate-limited (403)', async () => {
+      const mockFetch = jest.fn(async (url: string) => {
+        if (url.includes('github.com/7u1zFelipe/anonygym/releases/latest')) {
+          return {
+            ok: true,
+            status: 200,
+            url: 'https://github.com/7u1zFelipe/anonygym/releases/tag/v1.3.3',
+            json: async () => ({ id: 999, tag_name: 'v1.3.3' }),
+          };
+        }
+        if (url.includes('raw.githubusercontent.com')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              tag_name: 'v1.3.3',
+              name: 'AnonyGym v1.3.3',
+              body: '- Correção de limite de API',
+              html_url: 'https://github.com/7u1zFelipe/anonygym/releases/tag/v1.3.3',
+              assets: [
+                {
+                  name: 'AnonyGym.apk',
+                  browser_download_url:
+                    'https://github.com/7u1zFelipe/anonygym/releases/download/v1.3.3/AnonyGym.apk',
+                },
+              ],
+            }),
+          };
+        }
+        return { ok: false, status: 403 };
+      }) as unknown as typeof fetch;
+
+      const res = await checkForAppUpdate('1.3.2', { fetchImpl: mockFetch });
+      expect(res.status).toBe('update-available');
+      if (res.status === 'update-available') {
+        expect(res.update.latestVersion).toBe('1.3.3');
+        expect(res.update.isDirectApk).toBe(true);
+        expect(res.update.releaseNotes).toContain('Correção de limite de API');
+      }
+      // Should NOT have needed to call api.github.com at all
+      expect(mockFetch).not.toHaveBeenCalledWith(
+        expect.stringContaining('api.github.com'),
+        expect.anything()
+      );
+    });
+
+    it('still returns update-available with deterministic APK URL if raw manifest is stale and API returns 403', async () => {
+      const mockFetch = jest.fn(async (url: string) => {
+        if (url.includes('github.com/7u1zFelipe/anonygym/releases/latest')) {
+          return {
+            ok: true,
+            status: 200,
+            url: 'https://github.com/7u1zFelipe/anonygym/releases/tag/v1.4.0',
+            json: async () => {
+              throw new Error('HTML page instead of JSON');
+            },
+          };
+        }
+        if (url.includes('raw.githubusercontent.com')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ tag_name: 'v1.3.3' }), // stale manifest
+          };
+        }
+        // api.github.com rate-limited
+        return { ok: false, status: 403 };
+      }) as unknown as typeof fetch;
+
+      const res = await checkForAppUpdate('1.3.3', { fetchImpl: mockFetch });
+      expect(res.status).toBe('update-available');
+      if (res.status === 'update-available') {
+        expect(res.update.latestVersion).toBe('1.4.0');
+        expect(res.update.isDirectApk).toBe(true);
+        expect(res.update.downloadUrl).toBe(
+          'https://github.com/7u1zFelipe/anonygym/releases/download/v1.4.0/AnonyGym.apk'
+        );
+      }
+    });
+
+    it('returns up-to-date in 1 request when web tag matches currentVersion', async () => {
+      const mockFetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        url: 'https://github.com/7u1zFelipe/anonygym/releases/tag/v1.3.3',
+        json: async () => ({ id: 123, tag_name: 'v1.3.3' }),
+      }) as unknown as typeof fetch;
+
+      const res = await checkForAppUpdate('1.3.3', { fetchImpl: mockFetch });
+      expect(res).toEqual({ status: 'up-to-date', currentVersion: '1.3.3' });
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('extractTagFromReleaseUrl & buildFallbackReleasePayload', () => {
+    it('extracts tag from GitHub release redirect URLs', () => {
+      expect(
+        extractTagFromReleaseUrl('https://github.com/7u1zFelipe/anonygym/releases/tag/v1.3.3')
+      ).toBe('v1.3.3');
+      expect(
+        extractTagFromReleaseUrl('https://github.com/7u1zFelipe/anonygym/releases/tag/v2.0.0?foo=bar')
+      ).toBe('v2.0.0');
+      expect(extractTagFromReleaseUrl('https://github.com/7u1zFelipe/anonygym')).toBeNull();
+    });
+
+    it('builds safe fallback payload with direct APK URL', () => {
+      const payload = buildFallbackReleasePayload('v1.3.3');
+      const parsed = parseGitHubRelease(payload, '1.3.2');
+      expect(parsed.status).toBe('update-available');
+      if (parsed.status === 'update-available') {
+        expect(parsed.update.isDirectApk).toBe(true);
+        expect(parsed.update.downloadUrl).toBe(
+          'https://github.com/7u1zFelipe/anonygym/releases/download/v1.3.3/AnonyGym.apk'
+        );
       }
     });
   });

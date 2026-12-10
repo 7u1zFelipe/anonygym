@@ -1,6 +1,9 @@
 export const GITHUB_REPO_OWNER = '7u1zFelipe';
 export const GITHUB_REPO_NAME = 'anonygym';
+export const DEFAULT_APK_ASSET_NAME = 'AnonyGym.apk';
 export const GITHUB_LATEST_RELEASE_URL = `https://api.github.com/repos/${GITHUB_REPO_OWNER}/${GITHUB_REPO_NAME}/releases/latest`;
+export const GITHUB_WEB_LATEST_RELEASE_URL = `https://github.com/${GITHUB_REPO_OWNER}/${GITHUB_REPO_NAME}/releases/latest`;
+export const GITHUB_RAW_LATEST_MANIFEST_URL = `https://raw.githubusercontent.com/${GITHUB_REPO_OWNER}/${GITHUB_REPO_NAME}/master/latest-release.json`;
 
 export interface SemVerTuple {
   major: number;
@@ -222,72 +225,268 @@ export function parseGitHubRelease(
   };
 }
 
+export function extractTagFromReleaseUrl(rawUrl: string | null | undefined): string | null {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return null;
+  const match = /\/releases\/tag\/([^/?#]+)/i.exec(rawUrl.trim());
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
+
+export function buildFallbackReleasePayload(tagName: string): GitHubReleasePayload {
+  const cleanTag = tagName.trim();
+  return {
+    tag_name: cleanTag,
+    name: `AnonyGym ${cleanTag}`,
+    body: '',
+    draft: false,
+    prerelease: false,
+    html_url: `https://github.com/${GITHUB_REPO_OWNER}/${GITHUB_REPO_NAME}/releases/tag/${cleanTag}`,
+    assets: [
+      {
+        name: DEFAULT_APK_ASSET_NAME,
+        browser_download_url: `https://github.com/${GITHUB_REPO_OWNER}/${GITHUB_REPO_NAME}/releases/download/${cleanTag}/${DEFAULT_APK_ASSET_NAME}`,
+      },
+    ],
+  };
+}
+
+async function fetchWithTimeout(
+  fetchFn: typeof fetch,
+  url: string,
+  headers: Record<string, string>,
+  timeoutMs: number
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetchFn(url, {
+      method: 'GET',
+      headers,
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function classifyFetchError(error: unknown): UpdateCheckResult {
+  const isAbort =
+    error instanceof Error &&
+    (error.name === 'AbortError' || error.message.toLowerCase().includes('abort'));
+
+  if (isAbort) {
+    return {
+      status: 'error',
+      reason: 'timeout',
+      message: 'A verificação demorou demais. Verifique sua conexão e tente novamente.',
+    };
+  }
+
+  return {
+    status: 'error',
+    reason: 'offline',
+    message: 'Sem conexão com a internet para verificar atualizações.',
+  };
+}
+
 export async function checkForAppUpdate(
   currentVersion: string,
   options?: {
     timeoutMs?: number;
     fetchImpl?: typeof fetch;
     endpointUrl?: string;
+    webLatestUrl?: string;
+    rawManifestUrl?: string;
   }
 ): Promise<UpdateCheckResult> {
   const timeoutMs = options?.timeoutMs ?? 8000;
   const fetchFn = options?.fetchImpl ?? fetch;
-  const endpointUrl = options?.endpointUrl ?? GITHUB_LATEST_RELEASE_URL;
+  const safeCurrent = normalizeVersion(currentVersion);
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  // Explicit single-endpoint mode (used by custom overrides & direct API tests)
+  if (options?.endpointUrl) {
+    try {
+      const response = await fetchWithTimeout(
+        fetchFn,
+        options.endpointUrl,
+        {
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+        timeoutMs
+      );
+
+      if (response.status === 403 || response.status === 429) {
+        return {
+          status: 'error',
+          reason: 'rate-limited',
+          message: 'Muitas verificações em seguida. Tente novamente em alguns minutos.',
+        };
+      }
+
+      if (response.status === 404) {
+        return { status: 'up-to-date', currentVersion: safeCurrent };
+      }
+
+      if (!response.ok) {
+        return {
+          status: 'error',
+          reason: 'invalid-response',
+          message: 'Não foi possível verificar atualizações agora. Tente novamente mais tarde.',
+        };
+      }
+
+      const json = (await response.json()) as GitHubReleasePayload;
+      return parseGitHubRelease(json, currentVersion);
+    } catch (error) {
+      return classifyFetchError(error);
+    }
+  }
+
+  const webLatestUrl = options?.webLatestUrl ?? GITHUB_WEB_LATEST_RELEASE_URL;
+  const rawManifestUrl = options?.rawManifestUrl ?? GITHUB_RAW_LATEST_MANIFEST_URL;
+
+  // 1. Query github.com/releases/latest with Accept: application/json (live, zero REST API rate limit)
+  let latestTag: string | null = null;
+  let webResponseOk = false;
 
   try {
-    const response = await fetchFn(endpointUrl, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
+    const webRes = await fetchWithTimeout(
+      fetchFn,
+      webLatestUrl,
+      {
+        Accept: 'application/json',
+        'Cache-Control': 'no-cache',
       },
-      signal: controller.signal,
-    });
+      timeoutMs
+    );
 
-    if (response.status === 403 || response.status === 429) {
-      return {
-        status: 'error',
-        reason: 'rate-limited',
-        message: 'Muitas verificações em seguida. Tente novamente em alguns minutos.',
-      };
+    if (webRes.status === 404) {
+      return { status: 'up-to-date', currentVersion: safeCurrent };
     }
 
-    if (response.status === 404) {
-      return { status: 'up-to-date', currentVersion: normalizeVersion(currentVersion) };
-    }
+    if (webRes.ok) {
+      webResponseOk = true;
+      // If a full release payload is returned directly (e.g., mocked API response), parse immediately
+      try {
+        const data = (await webRes.json()) as GitHubReleasePayload;
+        if (data && typeof data === 'object') {
+          if (Array.isArray(data.assets) || typeof data.html_url === 'string') {
+            return parseGitHubRelease(data, currentVersion);
+          }
+          if (typeof data.tag_name === 'string' && data.tag_name.trim()) {
+            latestTag = data.tag_name.trim();
+          }
+        }
+      } catch {
+        // Non-JSON HTML response — fall back to final redirected URL
+      }
 
-    if (!response.ok) {
-      return {
-        status: 'error',
-        reason: 'invalid-response',
-        message: 'Não foi possível verificar atualizações agora. Tente novamente mais tarde.',
-      };
+      if (!latestTag) {
+        latestTag = extractTagFromReleaseUrl(webRes.url);
+      }
+    } else if (webRes.status === 403 || webRes.status === 429) {
+      // Fall through to raw CDN manifest below instead of failing immediately
+      webResponseOk = false;
     }
-
-    const json = (await response.json()) as GitHubReleasePayload;
-    return parseGitHubRelease(json, currentVersion);
   } catch (error) {
-    const isAbort =
-      error instanceof Error &&
-      (error.name === 'AbortError' || error.message.toLowerCase().includes('abort'));
-
-    if (isAbort) {
-      return {
-        status: 'error',
-        reason: 'timeout',
-        message: 'A verificação demorou demais. Verifique sua conexão e tente novamente.',
-      };
-    }
-
-    return {
-      status: 'error',
-      reason: 'offline',
-      message: 'Sem conexão com a internet para verificar atualizações.',
-    };
-  } finally {
-    clearTimeout(timer);
+    // If genuinely offline/timeout on primary check, report clearly
+    return classifyFetchError(error);
   }
+
+  // 2. If web endpoint gave a valid live tag, compare SemVer before doing any extra request
+  if (latestTag) {
+    const parsedLatest = parseSemVer(latestTag);
+    if (parsedLatest) {
+      const latestVersion = `${parsedLatest.major}.${parsedLatest.minor}.${parsedLatest.patch}`;
+      const cmp = compareSemVer(latestVersion, safeCurrent);
+      if (cmp !== null && cmp <= 0) {
+        return { status: 'up-to-date', currentVersion: safeCurrent };
+      }
+
+      // 2a. Try enriching notes & assets from raw CDN manifest (zero API rate limit)
+      try {
+        const sep = rawManifestUrl.includes('?') ? '&' : '?';
+        const rawRes = await fetchWithTimeout(
+          fetchFn,
+          `${rawManifestUrl}${sep}t=${Date.now()}`,
+          { Accept: 'application/json', 'Cache-Control': 'no-cache' },
+          Math.min(timeoutMs, 5000)
+        );
+        if (rawRes.ok) {
+          const manifest = (await rawRes.json()) as GitHubReleasePayload;
+          if (
+            manifest &&
+            normalizeVersion(manifest.tag_name) === latestVersion
+          ) {
+            const parsedManifest = parseGitHubRelease(manifest, currentVersion);
+            if (parsedManifest.status === 'update-available') {
+              return parsedManifest;
+            }
+          }
+        }
+      } catch {
+        // Ignore enrichment failure — fallback below still succeeds
+      }
+
+      // 2b. Optional best-effort notes enrichment via GitHub REST API (never fails on 403/429)
+      try {
+        const apiRes = await fetchWithTimeout(
+          fetchFn,
+          GITHUB_LATEST_RELEASE_URL,
+          {
+            Accept: 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2022-11-28',
+          },
+          Math.min(timeoutMs, 4000)
+        );
+        if (apiRes.ok) {
+          const apiJson = (await apiRes.json()) as GitHubReleasePayload;
+          if (
+            apiJson &&
+            normalizeVersion(apiJson.tag_name) === latestVersion
+          ) {
+            const parsedApi = parseGitHubRelease(apiJson, currentVersion);
+            if (parsedApi.status === 'update-available') {
+              return parsedApi;
+            }
+          }
+        }
+      } catch {
+        // Silently ignore API errors / rate limits
+      }
+
+      // 2c. Guaranteed working fallback built directly from the authoritative live tag
+      return parseGitHubRelease(buildFallbackReleasePayload(latestTag), currentVersion);
+    }
+  }
+
+  // 3. Fallback if web endpoint returned a non-200 status (or unrecognized tag): check raw manifest
+  try {
+    const sep = rawManifestUrl.includes('?') ? '&' : '?';
+    const rawRes = await fetchWithTimeout(
+      fetchFn,
+      `${rawManifestUrl}${sep}t=${Date.now()}`,
+      { Accept: 'application/json', 'Cache-Control': 'no-cache' },
+      timeoutMs
+    );
+    if (rawRes.ok) {
+      const manifest = (await rawRes.json()) as GitHubReleasePayload;
+      return parseGitHubRelease(manifest, currentVersion);
+    }
+  } catch (error) {
+    if (!webResponseOk) {
+      return classifyFetchError(error);
+    }
+  }
+
+  return {
+    status: 'error',
+    reason: 'invalid-response',
+    message: 'Não foi possível verificar atualizações agora. Tente novamente mais tarde.',
+  };
 }
