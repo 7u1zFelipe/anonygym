@@ -17,6 +17,7 @@ const KEYS = {
   ACTIVE_SESSION: '@anonygym/active_session',
   REST_TIMER: '@anonygym/rest_timer',
   SETTINGS: '@anonygym/settings',
+  DISMISSED_UPDATE_VERSION: '@anonygym/dismissed_update_version',
 } as const;
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -57,17 +58,27 @@ export const storage = {
     activeSession: ActiveWorkoutSession | null;
     restTimer: RestTimerState | null;
     settings: AppSettings;
+    dismissedUpdateVersion: string | null;
   }> {
-    const [profile, weeklyPlan, history, weights, activeSession, restTimer, settings] =
-      await Promise.all([
-        safeGetJSON<UserProfile>(KEYS.PROFILE),
-        safeGetJSON<WeeklyPlan>(KEYS.WEEKLY_PLAN),
-        safeGetJSON<WorkoutHistoryEntry[]>(KEYS.HISTORY),
-        safeGetJSON<WeightEntry[]>(KEYS.WEIGHTS),
-        safeGetJSON<ActiveWorkoutSession>(KEYS.ACTIVE_SESSION),
-        safeGetJSON<RestTimerState>(KEYS.REST_TIMER),
-        safeGetJSON<AppSettings>(KEYS.SETTINGS),
-      ]);
+    const [
+      profile,
+      weeklyPlan,
+      history,
+      weights,
+      activeSession,
+      restTimer,
+      settings,
+      dismissedUpdateVersion,
+    ] = await Promise.all([
+      safeGetJSON<UserProfile>(KEYS.PROFILE),
+      safeGetJSON<WeeklyPlan>(KEYS.WEEKLY_PLAN),
+      safeGetJSON<WorkoutHistoryEntry[]>(KEYS.HISTORY),
+      safeGetJSON<WeightEntry[]>(KEYS.WEIGHTS),
+      safeGetJSON<ActiveWorkoutSession>(KEYS.ACTIVE_SESSION),
+      safeGetJSON<RestTimerState>(KEYS.REST_TIMER),
+      safeGetJSON<AppSettings>(KEYS.SETTINGS),
+      AsyncStorage.getItem(KEYS.DISMISSED_UPDATE_VERSION).catch(() => null),
+    ]);
 
     return {
       profile,
@@ -77,6 +88,7 @@ export const storage = {
       activeSession,
       restTimer,
       settings: settings ? { ...DEFAULT_SETTINGS, ...settings } : DEFAULT_SETTINGS,
+      dismissedUpdateVersion,
     };
   },
 
@@ -85,6 +97,19 @@ export const storage = {
   saveHistory: (history: WorkoutHistoryEntry[]) => safeSetJSON(KEYS.HISTORY, history),
   saveWeights: (weights: WeightEntry[]) => safeSetJSON(KEYS.WEIGHTS, weights),
   saveSettings: (settings: AppSettings) => safeSetJSON(KEYS.SETTINGS, settings),
+
+  async saveDismissedUpdateVersion(version: string | null): Promise<boolean> {
+    try {
+      if (!version) {
+        await AsyncStorage.removeItem(KEYS.DISMISSED_UPDATE_VERSION);
+      } else {
+        await AsyncStorage.setItem(KEYS.DISMISSED_UPDATE_VERSION, version);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  },
 
   async saveActiveSession(session: ActiveWorkoutSession | null): Promise<boolean> {
     if (!session) {

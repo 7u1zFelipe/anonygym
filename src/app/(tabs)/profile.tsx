@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Linking,
   Pressable,
@@ -37,11 +38,38 @@ export default function ProfileScreen() {
     settings,
     activeSession,
     notificationGranted,
+    currentAppVersion,
+    availableUpdate,
+    isCheckingUpdate,
     updateSettings,
     regenerateWeek,
     requestNotifications,
     resetAllData,
+    checkUpdates,
+    openUpdateModal,
   } = useApp();
+
+  const [updateFeedback, setUpdateFeedback] = useState<{
+    type: 'info' | 'error';
+    text: string;
+  } | null>(null);
+
+  const handleManualUpdateCheck = async () => {
+    if (isCheckingUpdate) return;
+    setUpdateFeedback(null);
+    const result = await checkUpdates(true);
+    if (result.status === 'up-to-date') {
+      setUpdateFeedback({
+        type: 'info',
+        text: `Você já está na versão mais recente (v${currentAppVersion}).`,
+      });
+    } else if (result.status === 'error') {
+      setUpdateFeedback({
+        type: 'error',
+        text: result.message,
+      });
+    }
+  };
 
   const handleRegenerateWeek = () => {
     if (activeSession) {
@@ -274,6 +302,86 @@ export default function ProfileScreen() {
           </View>
         </View>
 
+        {/* App Updates Card */}
+        <View style={[styles.card, { backgroundColor: themeColors.surface }]}>
+          <View style={styles.updateHeaderRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
+                Atualizações do App
+              </Text>
+              <Text style={[typography.caption, { color: themeColors.textSecondary }]}>
+                Versão instalada: v{currentAppVersion}
+              </Text>
+            </View>
+            {availableUpdate && (
+              <View
+                style={[
+                  styles.updateBadge,
+                  { backgroundColor: themeColors.primary + '24' },
+                ]}
+              >
+                <Text style={[typography.caption, { color: themeColors.primary }]}>
+                  v{availableUpdate.latestVersion} disponível
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {availableUpdate ? (
+            <Pressable
+              onPress={openUpdateModal}
+              style={[styles.primaryBtn, { backgroundColor: themeColors.primary }]}
+              accessibilityRole="button"
+              accessibilityLabel={`Ver e baixar atualização versão ${availableUpdate.latestVersion}`}
+            >
+              <Text style={[typography.labelLg, { color: themeColors.primaryContrast }]}>
+                BAIXAR NOVA VERSÃO (v{availableUpdate.latestVersion})
+              </Text>
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={handleManualUpdateCheck}
+              disabled={isCheckingUpdate}
+              style={[
+                styles.secondaryBtn,
+                {
+                  backgroundColor: themeColors.surfaceElevated,
+                  borderColor: themeColors.border,
+                  opacity: isCheckingUpdate ? 0.65 : 1,
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: isCheckingUpdate }}
+            >
+              {isCheckingUpdate ? (
+                <ActivityIndicator size="small" color={themeColors.primary} />
+              ) : (
+                <Ionicons name="cloud-download-outline" size={18} color={themeColors.primary} />
+              )}
+              <Text style={[typography.labelLg, { color: themeColors.textPrimary }]}>
+                {isCheckingUpdate ? 'VERIFICANDO...' : 'VERIFICAR ATUALIZAÇÕES'}
+              </Text>
+            </Pressable>
+          )}
+
+          {updateFeedback && (
+            <Text
+              accessibilityRole={updateFeedback.type === 'error' ? 'alert' : 'text'}
+              style={[
+                typography.bodyMd,
+                {
+                  color:
+                    updateFeedback.type === 'error'
+                      ? themeColors.danger
+                      : themeColors.success,
+                },
+              ]}
+            >
+              {updateFeedback.text}
+            </Text>
+          )}
+        </View>
+
         {/* Library & Reset */}
         <Pressable
           onPress={() => router.push('/library')}
@@ -370,5 +478,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+  },
+  updateHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  updateBadge: {
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 4,
+    borderRadius: radii.pill,
   },
 });

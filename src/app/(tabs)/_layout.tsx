@@ -1,12 +1,14 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { UpdateAvailableModal } from '../../components/UpdateAvailableModal';
 import { useApp } from '../../context/AppContext';
 
 export default function TabsLayout() {
-  const { themeColors } = useApp();
+  const { themeColors, availableUpdate, updateModalVisible, dismissUpdateModal } = useApp();
 
   return (
+    <>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -62,5 +64,11 @@ export default function TabsLayout() {
         }}
       />
     </Tabs>
+    <UpdateAvailableModal
+      visible={updateModalVisible}
+      update={availableUpdate}
+      onDismiss={dismissUpdateModal}
+    />
+    </>
   );
 }

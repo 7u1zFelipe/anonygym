@@ -9,8 +9,14 @@ import React, {
 } from 'react';
 import { AccessibilityInfo, AppState, AppStateStatus } from 'react-native';
 import { AudioPlayer, createAudioPlayer } from 'expo-audio';
+import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import { getExerciseById } from '../data/exercises';
+import {
+  AppUpdateInfo,
+  checkForAppUpdate,
+  UpdateCheckResult,
+} from '../services/appUpdate';
 import { toLocalDateKey } from '../services/dateUtils';
 import {
   cancelScheduledNotification,
@@ -61,8 +67,15 @@ interface AppContextValue {
   notificationGranted: boolean;
   restTimer: RestTimerState;
   restRemainingSec: number;
+  currentAppVersion: string;
+  availableUpdate: AppUpdateInfo | null;
+  updateModalVisible: boolean;
+  isCheckingUpdate: boolean;
 
   // Actions
+  checkUpdates: (manual?: boolean) => Promise<UpdateCheckResult>;
+  dismissUpdateModal: () => Promise<void>;
+  openUpdateModal: () => void;
   completeOnboarding: (profileData: Omit<UserProfile, 'onboardingCompleted' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   updateProfileAndRegenerate: (
     profileData: Omit<UserProfile, 'onboardingCompleted' | 'createdAt' | 'updatedAt'>,
@@ -113,6 +126,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     createIdleRestTimer(DEFAULT_SETTINGS.defaultRestSec)
   );
   const [restRemainingSec, setRestRemainingSec] = useState<number>(DEFAULT_SETTINGS.defaultRestSec);
+  const [availableUpdate, setAvailableUpdate] = useState<AppUpdateInfo | null>(null);
+  const [updateModalVisible, setUpdateModalVisible] = useState(false);
+  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+
+  const currentAppVersion = Constants.expoConfig?.version ?? '1.0.0';
+  const dismissedUpdateRef = useRef<string | null>(null);
+  const updateCheckInFlightRef = useRef(false);
+  const autoCheckedRef = useRef(false);
 
   const playerRef = useRef<AudioPlayer | null>(null);
   const announcedTenSecRef = useRef<boolean>(false);
@@ -181,6 +202,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setActiveSession(data.activeSession);
       setSettings(data.settings);
       setNotificationGranted(notifGranted);
+      dismissedUpdateRef.current = data.dismissedUpdateVersion;
 
       if (data.restTimer) {
         const rem = getRemainingSeconds(data.restTimer, Date.now());
@@ -650,6 +672,55 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSettings(DEFAULT_SETTINGS);
   }, [skipRest]);
 
+  const checkUpdates = useCallback(
+    async (manual: boolean = false): Promise<UpdateCheckResult> => {
+      if (updateCheckInFlightRef.current) {
+        return { status: 'up-to-date', currentVersion: currentAppVersion };
+      }
+      updateCheckInFlightRef.current = true;
+      setIsCheckingUpdate(true);
+      try {
+        const result = await checkForAppUpdate(currentAppVersion);
+        if (result.status === 'update-available') {
+          setAvailableUpdate(result.update);
+          const alreadyDismissed =
+            dismissedUpdateRef.current === result.update.latestVersion;
+          if (manual || !alreadyDismissed) {
+            setUpdateModalVisible(true);
+          }
+        } else if (result.status === 'up-to-date') {
+          setAvailableUpdate(null);
+        }
+        return result;
+      } finally {
+        updateCheckInFlightRef.current = false;
+        setIsCheckingUpdate(false);
+      }
+    },
+    [currentAppVersion]
+  );
+
+  const dismissUpdateModal = useCallback(async () => {
+    setUpdateModalVisible(false);
+    if (availableUpdate) {
+      dismissedUpdateRef.current = availableUpdate.latestVersion;
+      await storage.saveDismissedUpdateVersion(availableUpdate.latestVersion);
+    }
+  }, [availableUpdate]);
+
+  const openUpdateModal = useCallback(() => {
+    if (availableUpdate) {
+      setUpdateModalVisible(true);
+    }
+  }, [availableUpdate]);
+
+  // Run one silent background check per app session after hydration
+  useEffect(() => {
+    if (!isHydrated || autoCheckedRef.current) return;
+    autoCheckedRef.current = true;
+    checkUpdates(false);
+  }, [isHydrated, checkUpdates]);
+
   const themeColors = useMemo(() => colors[settings.theme], [settings.theme]);
 
   const value: AppContextValue = {
@@ -664,6 +735,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     notificationGranted,
     restTimer,
     restRemainingSec,
+    currentAppVersion,
+    availableUpdate,
+    updateModalVisible,
+    isCheckingUpdate,
+    checkUpdates,
+    dismissUpdateModal,
+    openUpdateModal,
     completeOnboarding,
     updateProfileAndRegenerate,
     regenerateWeek,

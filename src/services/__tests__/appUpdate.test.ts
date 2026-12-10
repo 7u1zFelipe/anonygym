@@ -1,0 +1,158 @@
+import {
+  checkForAppUpdate,
+  compareSemVer,
+  isSafeReleaseUrl,
+  parseGitHubRelease,
+  parseSemVer,
+} from '../appUpdate';
+
+describe('appUpdate service', () => {
+  describe('parseSemVer & compareSemVer', () => {
+    it('parses standard versions with optional v/V prefix and whitespace', () => {
+      expect(parseSemVer('1.2.3')).toEqual({ major: 1, minor: 2, patch: 3 });
+      expect(parseSemVer('v1.2.3')).toEqual({ major: 1, minor: 2, patch: 3 });
+      expect(parseSemVer(' V2.10.0 ')).toEqual({ major: 2, minor: 10, patch: 0 });
+      expect(parseSemVer('v1.2')).toEqual({ major: 1, minor: 2, patch: 0 });
+    });
+
+    it('rejects malformed versions and prereleases', () => {
+      expect(parseSemVer('')).toBeNull();
+      expect(parseSemVer('abc')).toBeNull();
+      expect(parseSemVer('v1.2.3-beta.1')).toBeNull();
+      expect(parseSemVer('v1.2.x')).toBeNull();
+      expect(parseSemVer('-1.0.0')).toBeNull();
+    });
+
+    it('compares versions numerically (not lexicographically)', () => {
+      expect(compareSemVer('1.10.0', '1.2.0')).toBe(1);
+      expect(compareSemVer('2.0.0', '1.9.9')).toBe(1);
+      expect(compareSemVer('1.2.1', '1.2.0')).toBe(1);
+      expect(compareSemVer('v1.2.0', '1.2.0')).toBe(0);
+      expect(compareSemVer('1.0.0', '1.0.1')).toBe(-1);
+    });
+  });
+
+  describe('isSafeReleaseUrl', () => {
+    it('accepts valid HTTPS GitHub URLs', () => {
+      expect(
+        isSafeReleaseUrl('https://github.com/7u1zFelipe/anonygym/releases/download/v1.1.0/AnonyGym.apk')
+      ).toBe(true);
+      expect(
+        isSafeReleaseUrl('https://objects.githubusercontent.com/github-production-release-asset/app.apk')
+      ).toBe(true);
+    });
+
+    it('rejects non-HTTPS, non-GitHub, or malicious URLs', () => {
+      expect(isSafeReleaseUrl('http://github.com/7u1zFelipe/anonygym')).toBe(false);
+      expect(isSafeReleaseUrl('javascript:alert(1)')).toBe(false);
+      expect(isSafeReleaseUrl('file:///etc/passwd')).toBe(false);
+      expect(isSafeReleaseUrl('https://evil.com/AnonyGym.apk')).toBe(false);
+      expect(isSafeReleaseUrl('')).toBe(false);
+    });
+  });
+
+  describe('parseGitHubRelease', () => {
+    it('prefers direct .apk asset URL when newer stable release is available', () => {
+      const res = parseGitHubRelease(
+        {
+          tag_name: 'v1.1.0',
+          name: 'AnonyGym v1.1.0',
+          body: '- Novas animações',
+          draft: false,
+          prerelease: false,
+          html_url: 'https://github.com/7u1zFelipe/anonygym/releases/tag/v1.1.0',
+          assets: [
+            {
+              name: 'checksums.txt',
+              browser_download_url: 'https://github.com/7u1zFelipe/anonygym/releases/download/v1.1.0/checksums.txt',
+            },
+            {
+              name: 'AnonyGym.apk',
+              browser_download_url: 'https://github.com/7u1zFelipe/anonygym/releases/download/v1.1.0/AnonyGym.apk',
+            },
+          ],
+        },
+        '1.0.0'
+      );
+
+      expect(res.status).toBe('update-available');
+      if (res.status === 'update-available') {
+        expect(res.update.latestVersion).toBe('1.1.0');
+        expect(res.update.isDirectApk).toBe(true);
+        expect(res.update.downloadUrl).toContain('AnonyGym.apk');
+      }
+    });
+
+    it('falls back to html_url when no .apk asset exists or asset URL is unsafe', () => {
+      const res = parseGitHubRelease(
+        {
+          tag_name: 'v1.2.0',
+          html_url: 'https://github.com/7u1zFelipe/anonygym/releases/tag/v1.2.0',
+          assets: [
+            {
+              name: 'AnonyGym.apk',
+              browser_download_url: 'http://evil.com/AnonyGym.apk',
+            },
+          ],
+        },
+        '1.0.0'
+      );
+
+      expect(res.status).toBe('update-available');
+      if (res.status === 'update-available') {
+        expect(res.update.isDirectApk).toBe(false);
+        expect(res.update.downloadUrl).toBe('https://github.com/7u1zFelipe/anonygym/releases/tag/v1.2.0');
+      }
+    });
+
+    it('ignores drafts and prereleases', () => {
+      expect(
+        parseGitHubRelease({ tag_name: 'v2.0.0', draft: true }, '1.0.0').status
+      ).toBe('up-to-date');
+      expect(
+        parseGitHubRelease({ tag_name: 'v2.0.0', prerelease: true }, '1.0.0').status
+      ).toBe('up-to-date');
+    });
+  });
+
+  describe('checkForAppUpdate', () => {
+    it('returns update-available on HTTP 200 with newer release', async () => {
+      const mockFetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          tag_name: 'v1.1.0',
+          html_url: 'https://github.com/7u1zFelipe/anonygym/releases/tag/v1.1.0',
+          assets: [
+            {
+              name: 'AnonyGym.apk',
+              browser_download_url: 'https://github.com/7u1zFelipe/anonygym/releases/download/v1.1.0/AnonyGym.apk',
+            },
+          ],
+        }),
+      }) as unknown as typeof fetch;
+
+      const res = await checkForAppUpdate('1.0.0', { fetchImpl: mockFetch });
+      expect(res.status).toBe('update-available');
+    });
+
+    it('handles 403/429 rate-limit and offline errors without throwing', async () => {
+      const rateLimitFetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 429,
+      }) as unknown as typeof fetch;
+      const resRate = await checkForAppUpdate('1.0.0', { fetchImpl: rateLimitFetch });
+      expect(resRate.status).toBe('error');
+      if (resRate.status === 'error') {
+        expect(resRate.reason).toBe('rate-limited');
+      }
+
+      const offlineFetch = jest.fn().mockRejectedValue(new TypeError('Network request failed')) as unknown as typeof fetch;
+      const resOffline = await checkForAppUpdate('1.0.0', { fetchImpl: offlineFetch });
+      expect(resOffline.status).toBe('error');
+      if (resOffline.status === 'error') {
+        expect(resOffline.reason).toBe('offline');
+      }
+    });
+  });
+});
