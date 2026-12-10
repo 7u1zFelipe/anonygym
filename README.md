@@ -2,7 +2,7 @@
 
 Aplicativo mobile de treinos em casa, **offline-first**, desenvolvido com **React Native**, **Expo (SDK 58)** e **TypeScript**. Gera automaticamente uma rotina semanal organizada de segunda a sábado (com domingo de descanso), respeitando recuperação muscular, nível, objetivo, tempo disponível e equipamentos.
 
-[![Android APK](https://img.shields.io/badge/Download-APK%20v1.1.0-22C55E?style=for-the-badge&logo=android&logoColor=white)](https://github.com/7u1zFelipe/anonygym/releases/latest)
+[![Android APK](https://img.shields.io/badge/Download-APK%20v1.2.0-22C55E?style=for-the-badge&logo=android&logoColor=white)](https://github.com/7u1zFelipe/anonygym/releases/latest)
 ![Expo SDK 58](https://img.shields.io/badge/Expo-SDK%2058-000020?style=for-the-badge&logo=expo&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
 
@@ -12,7 +12,7 @@ Aplicativo mobile de treinos em casa, **offline-first**, desenvolvido com **Reac
 
 Baixe o instalador `.apk` mais recente diretamente na aba de Releases:
 
-- **[Baixar AnonyGym.apk (v1.1.0)](https://github.com/7u1zFelipe/anonygym/releases/latest)**
+- **[Baixar AnonyGym.apk (v1.2.0)](https://github.com/7u1zFelipe/anonygym/releases/latest)**
 
 ---
 

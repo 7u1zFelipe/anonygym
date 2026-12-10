@@ -150,6 +150,32 @@ export default function HomeScreen() {
     await launchWorkout(selectedDay, false);
   };
 
+  const handleResetActiveWorkout = () => {
+    if (!activeSession) return;
+    const planForActive =
+      weeklyPlan?.days.find((d) => d.dayOfWeek === activeSession.dayOfWeek) ??
+      todayPlan;
+    if (!planForActive || planForActive.isRest) return;
+
+    if (activeDoneSets > 0) {
+      Alert.alert(
+        'Recomeçar treino do início?',
+        `As ${activeDoneSets} séries já marcadas em "${activeSession.title}" serão zeradas para começar do primeiro exercício.`,
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          {
+            text: 'Recomeçar',
+            style: 'destructive',
+            onPress: () => launchWorkout(planForActive, true),
+          },
+        ]
+      );
+      return;
+    }
+
+    launchWorkout(planForActive, true);
+  };
+
   // Source of truth for Today's Card display
   const displayedTitle = hasActiveToday
     ? activeSession.title
@@ -360,12 +386,11 @@ export default function HomeScreen() {
               ))}
             </View>
 
-            {/* Preview first 3 exercises */}
+            {/* Full list of today's exercises */}
             {!isCompletedToday && (
               <View style={styles.previewList}>
-                {(hasActiveToday ? activeSession.exercises : todayPlan?.exercises ?? [])
-                  .slice(0, 3)
-                  .map((item, idx) => {
+                {(hasActiveToday ? activeSession.exercises : todayPlan?.exercises ?? []).map(
+                  (item, idx) => {
                     const ex = getExerciseById(item.exerciseId);
                     return (
                       <Text
@@ -377,11 +402,7 @@ export default function HomeScreen() {
                         {item.isTimeBased ? `${item.durationSec}s` : `${item.reps}`})
                       </Text>
                     );
-                  })}
-                {displayedExercisesCount > 3 && (
-                  <Text style={[typography.caption, { color: themeColors.textSecondary }]}>
-                    +{displayedExercisesCount - 3} exercícios na sessão
-                  </Text>
+                  }
                 )}
               </View>
             )}
@@ -415,18 +436,16 @@ export default function HomeScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="Escolher outro treino da semana"
                 >
-                  <Text style={[typography.labelSm, { color: themeColors.primary }]}>
-                    Fazer outro treino
-                  </Text>
+                  <Ionicons name="swap-horizontal" size={22} color={themeColors.primary} />
                 </Pressable>
               </View>
             ) : (
-              <View style={styles.ctaGroup}>
+              <View style={styles.iconActionsRow}>
                 <Pressable
                   onPress={handleStartToday}
                   android_ripple={{ color: themeColors.primaryContrast + '29' }}
                   style={({ pressed }) => [
-                    styles.ctaBtn,
+                    styles.iconPrimaryBtn,
                     elevation.md,
                     {
                       backgroundColor: themeColors.primary,
@@ -440,34 +459,44 @@ export default function HomeScreen() {
                       : 'Iniciar treino de hoje'
                   }
                 >
-                  <Ionicons name="play" size={20} color={themeColors.primaryContrast} />
-                  <Text style={[typography.labelLg, { color: themeColors.primaryContrast }]}>
-                    {hasActiveToday
-                      ? `CONTINUAR TREINO (${activeDoneSets}/${activeTotalSets})`
-                      : 'INICIAR TREINO'}
-                  </Text>
+                  <Ionicons name="play" size={24} color={themeColors.primaryContrast} />
                 </Pressable>
 
                 <Pressable
                   onPress={() => setChooseModalVisible(true)}
                   android_ripple={{ color: themeColors.primary + '1F' }}
-                  style={[
-                    styles.secondaryBtn,
+                  style={({ pressed }) => [
+                    styles.iconActionBtn,
                     {
                       backgroundColor: themeColors.surfaceElevated,
                       borderColor: themeColors.border,
-                      flexDirection: 'row',
-                      gap: spacing.xs,
+                      opacity: pressed ? 0.85 : 1,
                     },
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel="Escolher outro treino da semana para fazer hoje"
                 >
-                  <Ionicons name="swap-horizontal" size={18} color={themeColors.primary} />
-                  <Text style={[typography.labelSm, { color: themeColors.textPrimary }]}>
-                    Escolher outro treino
-                  </Text>
+                  <Ionicons name="swap-horizontal" size={22} color={themeColors.primary} />
                 </Pressable>
+
+                {hasActiveToday && (
+                  <Pressable
+                    onPress={handleResetActiveWorkout}
+                    android_ripple={{ color: themeColors.danger + '22' }}
+                    style={({ pressed }) => [
+                      styles.iconActionBtn,
+                      {
+                        backgroundColor: themeColors.surfaceElevated,
+                        borderColor: themeColors.border,
+                        opacity: pressed ? 0.85 : 1,
+                      },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Recomeçar treino do início"
+                  >
+                    <Ionicons name="refresh" size={22} color={themeColors.danger} />
+                  </Pressable>
+                )}
               </View>
             )}
           </View>
@@ -602,18 +631,27 @@ const styles = StyleSheet.create({
     borderRadius: radii.sm,
   },
   previewList: {
-    gap: 4,
+    gap: 6,
   },
-  ctaGroup: {
-    gap: spacing.xs,
-  },
-  ctaBtn: {
-    minHeight: 54,
-    borderRadius: radii.md,
+  iconActionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.sm,
+  },
+  iconPrimaryBtn: {
+    flex: 1,
+    minHeight: 54,
+    borderRadius: radii.md,
+    alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xs,
+  },
+  iconActionBtn: {
+    minWidth: 56,
+    minHeight: 54,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: spacing.md,
   },
   completedFooter: {
