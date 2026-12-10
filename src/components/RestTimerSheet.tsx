@@ -151,14 +151,16 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
         <MotionPressable
           preset="primaryCta"
           sound="click"
-          onPress={() => startRest(recommendedRestSec, exerciseName)}
+          onPress={() => startRest(undefined, exerciseName)}
           rippleColor={themeColors.primaryContrast + '2E'}
           contentStyle={[
             styles.primaryBtn,
             { backgroundColor: themeColors.primary },
           ]}
           accessibilityRole="button"
-          accessibilityLabel="Iniciar cronômetro de descanso"
+          accessibilityLabel={`Iniciar cronômetro de descanso de ${formatMMSS(
+            isFinished ? settings.defaultRestSec : restRemainingSec
+          )}`}
         >
           <Ionicons name="play" size={18} color={themeColors.primaryContrast} />
           <Text
@@ -172,6 +174,33 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
           </Text>
         </MotionPressable>
       )}
+
+      {isIdle &&
+        typeof recommendedRestSec === 'number' &&
+        recommendedRestSec !== restRemainingSec && (
+          <MotionPressable
+            preset="chip"
+            sound="click"
+            haptic="selection"
+            borderRadius={radii.pill}
+            onPress={() => startRest(recommendedRestSec, exerciseName)}
+            style={styles.suggestedWrap}
+            contentStyle={[
+              styles.suggestedChip,
+              {
+                backgroundColor: themeColors.surfaceElevated,
+                borderColor: themeColors.borderSubtle,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`Usar descanso sugerido para este exercício: ${recommendedRestSec} segundos`}
+          >
+            <Ionicons name="sparkles-outline" size={13} color={themeColors.primary} />
+            <Text style={[typography.caption, { color: themeColors.textSecondary, fontWeight: '600' }]}>
+              Sugerido para este exercício: {formatMMSS(recommendedRestSec)}
+            </Text>
+          </MotionPressable>
+        )}
 
       {/* Controls Row: -15s | Pausar/Retomar | +15s | Reiniciar | Pular */}
       <View style={styles.controlsRow}>
@@ -329,6 +358,19 @@ const styles = StyleSheet.create({
   },
   uppercase: {
     textTransform: 'uppercase',
+  },
+  suggestedWrap: {
+    alignSelf: 'center',
+  },
+  suggestedChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    borderWidth: borders.thin,
+    minHeight: 34,
   },
   controlsRow: {
     flexDirection: 'row',

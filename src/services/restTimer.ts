@@ -30,12 +30,30 @@ export function startRestTimer(
   };
 }
 
+export function resolveStartRestDuration(
+  currentState: RestTimerState,
+  configuredDefaultSec: number,
+  customDurationSec?: number
+): number {
+  if (typeof customDurationSec === 'number' && Number.isFinite(customDurationSec)) {
+    return Math.max(5, Math.round(customDurationSec));
+  }
+  if (currentState.status === 'idle') {
+    const idleTarget =
+      Number.isFinite(currentState.targetDurationSec) && currentState.targetDurationSec > 0
+        ? currentState.targetDurationSec
+        : configuredDefaultSec;
+    return Math.max(5, Math.round(idleTarget));
+  }
+  return Math.max(5, Math.round(configuredDefaultSec));
+}
+
 export function getRemainingSeconds(
   state: RestTimerState,
   nowMs: number = Date.now()
 ): number {
   if (state.status === 'idle') {
-    return state.defaultDurationSec;
+    return Math.max(0, state.targetDurationSec || state.defaultDurationSec);
   }
   if (state.status === 'finished') {
     return 0;
@@ -100,11 +118,20 @@ export function adjustRestTimer(
   nowMs: number = Date.now()
 ): RestTimerState {
   if (state.status === 'idle') {
-    const nextDefault = Math.max(5, state.defaultDurationSec + deltaSec);
+    const base = state.targetDurationSec || state.defaultDurationSec;
+    const nextTarget = Math.max(5, base + deltaSec);
     return {
       ...state,
-      targetDurationSec: nextDefault,
-      defaultDurationSec: nextDefault,
+      targetDurationSec: nextTarget,
+    };
+  }
+
+  if (state.status === 'finished' && deltaSec > 0) {
+    const nextTarget = Math.max(5, state.defaultDurationSec + deltaSec);
+    return {
+      ...createIdleRestTimer(state.defaultDurationSec),
+      targetDurationSec: nextTarget,
+      exerciseName: state.exerciseName,
     };
   }
 

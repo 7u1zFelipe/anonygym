@@ -32,6 +32,7 @@ import {
   markRestTimerFinished,
   pauseRestTimer,
   resetRestTimer,
+  resolveStartRestDuration,
   resumeRestTimer,
   startRestTimer,
 } from '../services/restTimer';
@@ -380,10 +381,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     async (customSec?: number, exerciseName?: string) => {
       announcedTenSecRef.current = false;
       const baseDefault = settingsRef.current.defaultRestSec;
-      const next = startRestTimer(baseDefault, Date.now(), exerciseName, customSec);
+      const resolvedDuration = resolveStartRestDuration(
+        restTimerRef.current,
+        baseDefault,
+        customSec
+      );
+      const next = startRestTimer(baseDefault, Date.now(), exerciseName, resolvedDuration);
       await persistTimerAndNotify(next, true);
-      const sec = customSec ?? baseDefault;
-      AccessibilityInfo.announceForAccessibility(`Descanso iniciado: ${sec} segundos.`);
+      AccessibilityInfo.announceForAccessibility(
+        `Descanso iniciado: ${resolvedDuration} segundos.`
+      );
     },
     [persistTimerAndNotify]
   );
@@ -419,7 +426,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const resetRest = useCallback(
     async (autoStart: boolean = false) => {
       announcedTenSecRef.current = false;
-      const next = resetRestTimer(restTimerRef.current, autoStart, Date.now());
+      const syncedState: RestTimerState = {
+        ...restTimerRef.current,
+        defaultDurationSec: settingsRef.current.defaultRestSec,
+      };
+      const next = resetRestTimer(syncedState, autoStart, Date.now());
       await persistTimerAndNotify(next, autoStart);
     },
     [persistTimerAndNotify]
@@ -723,11 +734,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSettings(next);
       await storage.saveSettings(next);
 
-      if (partial.defaultRestSec !== undefined && restTimerRef.current.status === 'idle') {
-        const idle = createIdleRestTimer(partial.defaultRestSec);
-        setRestTimer(idle);
-        setRestRemainingSec(idle.defaultDurationSec);
-        await storage.saveRestTimer(idle);
+      if (partial.defaultRestSec !== undefined) {
+        const currentTimer = restTimerRef.current;
+        if (currentTimer.status === 'idle' || currentTimer.status === 'finished') {
+          const idle = createIdleRestTimer(partial.defaultRestSec);
+          setRestTimer(idle);
+          setRestRemainingSec(idle.targetDurationSec);
+          await storage.saveRestTimer(idle);
+        } else {
+          const updatedTimer: RestTimerState = {
+            ...currentTimer,
+            defaultDurationSec: Math.max(10, Math.round(partial.defaultRestSec)),
+          };
+          setRestTimer(updatedTimer);
+          await storage.saveRestTimer(updatedTimer);
+        }
       }
     },
     []

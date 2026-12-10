@@ -1,15 +1,15 @@
 {
-  "tag_name": "v1.3.3",
-  "name": "AnonyGym v1.3.3",
-  "body": "## Correções da v1.3.3\n\n### Atualizador Sem Limite de Requisições (Fim do Erro 403)\n- Removida a dependência da API REST limitada do GitHub (`api.github.com`, 60 req/hora por IP) que causava o erro \"Muitas verificações em seguida\".\n- A busca de atualizações agora consulta diretamente a rota web oficial do GitHub Releases e o manifesto CDN do repositório — funcionando de forma instantânea e sem limite de taxa.\n\n### Incluído das versões anteriores (v1.3.2)\n- Bolinha de status do dia selecionado no Calendário preservando a cor real (verde, vermelho ou cinza).\n- Sons dos botões no Android funcionando mesmo em modo Vibração/Silencioso com novos áudios remasterizados em 44,1 kHz.",
+  "tag_name": "v1.3.4",
+  "name": "AnonyGym v1.3.4",
+  "body": "## Correção da v1.3.4\n\n### Cronômetro de Descanso\n- Corrigido o bug em que o cronômetro sempre iniciava em `00:45` ao apertar **Iniciar descanso**, mesmo quando você pré-definia `01:30` (pelas configurações do Perfil ou pelos botões `+15s` / `-15s`).\n- Agora o cronômetro inicia **exatamente** no tempo exibido/configurado por você.\n- Adicionado botão opcional **\"Sugerido para este exercício\"** caso você queira aplicar rapidamente o intervalo recomendado do exercício sem sobrescrever sua escolha padrão.",
   "draft": false,
   "prerelease": false,
-  "html_url": "https://github.com/7u1zFelipe/anonygym/releases/tag/v1.3.3",
-  "published_at": "2026-12-10T03:15:00Z",
+  "html_url": "https://github.com/7u1zFelipe/anonygym/releases/tag/v1.3.4",
+  "published_at": "2026-12-10T03:25:00Z",
   "assets": [
     {
       "name": "AnonyGym.apk",
-      "browser_download_url": "https://github.com/7u1zFelipe/anonygym/releases/download/v1.3.3/AnonyGym.apk"
+      "browser_download_url": "https://github.com/7u1zFelipe/anonygym/releases/download/v1.3.4/AnonyGym.apk"
     }
   ]
 }

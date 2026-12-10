@@ -3,8 +3,10 @@ import {
   createIdleRestTimer,
   formatMMSS,
   getRemainingSeconds,
+  markRestTimerFinished,
   pauseRestTimer,
   resetRestTimer,
+  resolveStartRestDuration,
   resumeRestTimer,
   startRestTimer,
 } from '../restTimer';
@@ -61,5 +63,42 @@ describe('restTimer (timestamp-based)', () => {
     const idle = createIdleRestTimer(60);
     expect(idle.status).toBe('idle');
     expect(idle.defaultDurationSec).toBe(60);
+  });
+
+  it('starts with exact pre-selected duration after idle +15s/-15s adjustments (e.g. 01:30)', () => {
+    const t0 = 1_700_000_000_000;
+    let state = createIdleRestTimer(60);
+
+    // User bumps idle timer twice (+15s +15s = 90s / 01:30) before pressing Play
+    state = adjustRestTimer(state, 15, t0);
+    state = adjustRestTimer(state, 15, t0);
+    expect(getRemainingSeconds(state, t0)).toBe(90);
+    expect(state.defaultDurationSec).toBe(60); // configured profile default stays intact
+
+    // Pressing Play resolves to 90s instead of clamping or resetting to 45s/60s
+    const startDuration = resolveStartRestDuration(state, 60);
+    expect(startDuration).toBe(90);
+
+    const running = startRestTimer(60, t0, 'Agachamento', startDuration);
+    expect(getRemainingSeconds(running, t0)).toBe(90);
+    expect(running.targetDurationSec).toBe(90);
+
+    // Resetting returns to configured profile default (60s)
+    const afterReset = resetRestTimer(running, false, t0 + 10_000);
+    expect(afterReset.status).toBe('idle');
+    expect(getRemainingSeconds(afterReset, t0 + 10_000)).toBe(60);
+  });
+
+  it('respects user configured default (e.g. 90s) when starting from idle or finished', () => {
+    const t0 = 1_700_000_000_000;
+    const idle90 = createIdleRestTimer(90);
+    expect(resolveStartRestDuration(idle90, 90)).toBe(90);
+
+    const running = startRestTimer(90, t0);
+    const finished = markRestTimerFinished(running);
+    expect(resolveStartRestDuration(finished, 90)).toBe(90);
+
+    // Explicit custom duration still works when tapped intentionally
+    expect(resolveStartRestDuration(idle90, 90, 45)).toBe(45);
   });
 });
