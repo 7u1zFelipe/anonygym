@@ -11,7 +11,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { getExerciseById } from '../data/exercises';
 import { findExerciseAlternatives } from '../services/workoutGenerator';
-import { radii, spacing, typography } from '../theme/tokens';
+import { borders, radii, spacing, typography } from '../theme/tokens';
+import { MotionPressable } from './MotionPressable';
 
 interface Props {
   visible: boolean;
@@ -43,45 +44,68 @@ export const ExerciseSubstitutionModal: React.FC<Props> = ({
       onRequestClose={onClose}
       accessibilityViewIsModal={true}
     >
-      <View style={styles.backdrop}>
+      <View style={[styles.backdrop, { backgroundColor: themeColors.backdrop }]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+
         <View
           style={[
             styles.sheet,
             {
               backgroundColor: themeColors.surface,
-              borderColor: themeColors.border + '40',
+              borderColor: themeColors.borderSubtle,
             },
           ]}
         >
+          <View style={[styles.dragHandle, { backgroundColor: themeColors.border }]} />
+
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
-              <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
+              <Text style={[typography.kicker, { color: themeColors.primary }]}>
+                Alternativas equivalentes
+              </Text>
+              <Text
+                style={[typography.titleLg, { color: themeColors.textPrimary }]}
+                accessibilityRole="header"
+              >
                 Substituir exercício
               </Text>
               <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
                 Atual: {currentExercise?.name ?? ''}
               </Text>
             </View>
-            <Pressable
+            <MotionPressable
+              preset="iconAction"
+              borderRadius={radii.md}
               onPress={onClose}
-              style={styles.closeBtn}
+              contentStyle={[
+                styles.closeBtn,
+                {
+                  backgroundColor: themeColors.surfaceElevated,
+                  borderColor: themeColors.borderSubtle,
+                },
+              ]}
               accessibilityRole="button"
               accessibilityLabel="Fechar janela de substituição"
             >
-              <Ionicons name="close" size={24} color={themeColors.textPrimary} />
-            </Pressable>
+              <Ionicons name="close" size={20} color={themeColors.textPrimary} />
+            </MotionPressable>
           </View>
 
           {/* Scope selector */}
           <View style={styles.scopeRow}>
-            <Pressable
+            <MotionPressable
+              preset="chip"
+              haptic="selection"
+              style={{ flex: 1 }}
+              borderRadius={radii.md}
               onPress={() => setScope('today')}
-              style={[
+              contentStyle={[
                 styles.scopeChip,
                 {
                   backgroundColor:
                     scope === 'today' ? themeColors.primary : themeColors.surfaceElevated,
-                  borderColor: scope === 'today' ? themeColors.primary : themeColors.border,
+                  borderColor:
+                    scope === 'today' ? themeColors.primary : themeColors.borderSubtle,
                 },
               ]}
               accessibilityRole="button"
@@ -98,16 +122,21 @@ export const ExerciseSubstitutionModal: React.FC<Props> = ({
               >
                 Apenas hoje
               </Text>
-            </Pressable>
+            </MotionPressable>
 
-            <Pressable
+            <MotionPressable
+              preset="chip"
+              haptic="selection"
+              style={{ flex: 1 }}
+              borderRadius={radii.md}
               onPress={() => setScope('week')}
-              style={[
+              contentStyle={[
                 styles.scopeChip,
                 {
                   backgroundColor:
                     scope === 'week' ? themeColors.primary : themeColors.surfaceElevated,
-                  borderColor: scope === 'week' ? themeColors.primary : themeColors.border,
+                  borderColor:
+                    scope === 'week' ? themeColors.primary : themeColors.borderSubtle,
                 },
               ]}
               accessibilityRole="button"
@@ -124,7 +153,7 @@ export const ExerciseSubstitutionModal: React.FC<Props> = ({
               >
                 Para toda a semana
               </Text>
-            </Pressable>
+            </MotionPressable>
           </View>
 
           <ScrollView contentContainerStyle={styles.list}>
@@ -141,33 +170,42 @@ export const ExerciseSubstitutionModal: React.FC<Props> = ({
               </View>
             ) : (
               alternatives.map((alt) => (
-                <Pressable
+                <MotionPressable
                   key={alt.id}
+                  preset="card"
+                  sound="click"
+                  borderRadius={radii.lg}
                   onPress={() => onSelect(alt.id, scope)}
-                  android_ripple={{ color: themeColors.primary + '22' }}
-                  style={[
+                  contentStyle={[
                     styles.altCard,
                     {
                       backgroundColor: themeColors.surfaceElevated,
-                      borderColor: themeColors.border + '40',
+                      borderColor: themeColors.borderSubtle,
                     },
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel={`Substituir por ${alt.name}, dificuldade ${alt.difficulty}`}
                 >
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, gap: 2 }}>
                     <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
                       {alt.name}
                     </Text>
-                    <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
-                      {alt.primaryMuscle} • {alt.difficulty} •{' '}
+                    <Text style={[typography.metricSm, { color: themeColors.textSecondary }]}>
+                      {alt.primaryMuscle} · {alt.difficulty} ·{' '}
                       {alt.isTimeBased
                         ? `${alt.defaultDurationSec}s`
                         : `${alt.defaultReps} reps`}
                     </Text>
                   </View>
-                  <Ionicons name="swap-horizontal" size={22} color={themeColors.primary} />
-                </Pressable>
+                  <View
+                    style={[
+                      styles.swapBadge,
+                      { backgroundColor: themeColors.primarySoft },
+                    ]}
+                  >
+                    <Ionicons name="swap-horizontal" size={18} color={themeColors.primary} />
+                  </View>
+                </MotionPressable>
               ))
             )}
           </ScrollView>
@@ -180,25 +218,33 @@ export const ExerciseSubstitutionModal: React.FC<Props> = ({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
     justifyContent: 'flex-end',
   },
   sheet: {
-    maxHeight: '80%',
-    borderTopLeftRadius: radii.lg,
-    borderTopRightRadius: radii.lg,
-    borderTopWidth: 1,
-    padding: spacing.lg,
+    maxHeight: '82%',
+    borderTopLeftRadius: radii.xl,
+    borderTopRightRadius: radii.xl,
+    borderTopWidth: borders.thin,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.lg,
     gap: spacing.md,
+  },
+  dragHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: radii.pill,
+    alignSelf: 'center',
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.sm,
   },
   closeBtn: {
-    minWidth: 48,
-    minHeight: 48,
+    width: 44,
+    height: 44,
+    borderWidth: borders.thin,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -207,10 +253,8 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   scopeChip: {
-    flex: 1,
     minHeight: 48,
-    borderRadius: radii.sm,
-    borderWidth: 1,
+    borderWidth: borders.thin,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
@@ -220,13 +264,19 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
   },
   altCard: {
-    minHeight: 64,
-    borderRadius: radii.md,
-    borderWidth: 1,
+    minHeight: 68,
+    borderWidth: borders.thin,
     padding: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+  },
+  swapBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   emptyBox: {
     padding: spacing.xl,

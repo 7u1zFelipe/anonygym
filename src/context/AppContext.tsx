@@ -8,7 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { AccessibilityInfo, AppState, AppStateStatus } from 'react-native';
-import { AudioPlayer, createAudioPlayer } from 'expo-audio';
+import { AudioPlayer, createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import { getExerciseById } from '../data/exercises';
@@ -40,7 +40,7 @@ import {
   generateWeeklyPlan,
   recalculateDayEstimatedMinutes,
 } from '../services/workoutGenerator';
-import { colors } from '../theme/tokens';
+import { colors, ColorTokens } from '../theme/tokens';
 import {
   ActiveWorkoutSession,
   AppSettings,
@@ -54,6 +54,10 @@ import {
 } from '../types';
 
 const REST_DONE_SOUND = require('../../assets/sounds/rest-done.wav');
+const UI_CLICK_SOUND = require('../../assets/sounds/ui-click.wav');
+const SET_CHECK_SOUND = require('../../assets/sounds/set-check.wav');
+
+export type UiSoundKind = 'click' | 'check';
 
 interface AppContextValue {
   isHydrated: boolean;
@@ -63,7 +67,8 @@ interface AppContextValue {
   weights: WeightEntry[];
   activeSession: ActiveWorkoutSession | null;
   settings: AppSettings;
-  themeColors: (typeof colors)['dark'];
+  themeColors: ColorTokens;
+  reduceMotionEnabled: boolean;
   notificationGranted: boolean;
   restTimer: RestTimerState;
   restRemainingSec: number;
@@ -73,6 +78,7 @@ interface AppContextValue {
   isCheckingUpdate: boolean;
 
   // Actions
+  playUiSound: (kind?: UiSoundKind) => void;
   checkUpdates: (manual?: boolean) => Promise<UpdateCheckResult>;
   dismissUpdateModal: () => Promise<void>;
   openUpdateModal: () => void;
@@ -129,6 +135,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [availableUpdate, setAvailableUpdate] = useState<AppUpdateInfo | null>(null);
   const [updateModalVisible, setUpdateModalVisible] = useState(false);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+  const [reduceMotionEnabled, setReduceMotionEnabled] = useState(false);
 
   const currentAppVersion = Constants.expoConfig?.version ?? '1.0.0';
   const dismissedUpdateRef = useRef<string | null>(null);
@@ -136,6 +143,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const autoCheckedRef = useRef(false);
 
   const playerRef = useRef<AudioPlayer | null>(null);
+  const uiClickPlayerRef = useRef<AudioPlayer | null>(null);
+  const setCheckPlayerRef = useRef<AudioPlayer | null>(null);
   const announcedTenSecRef = useRef<boolean>(false);
   const restTimerRef = useRef<RestTimerState>(restTimer);
   const settingsRef = useRef<AppSettings>(settings);
@@ -148,21 +157,56 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     settingsRef.current = settings;
   }, [settings]);
 
-  // Initialize audio player once
+  // Single centralized Reduce Motion listener for the entire app
   useEffect(() => {
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (mounted) setReduceMotionEnabled(enabled);
+      })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotionEnabled);
+    return () => {
+      mounted = false;
+      sub.remove();
+    };
+  }, []);
+
+  // Initialize singleton audio player pool with mixWithOthers so workout music never pauses
+  useEffect(() => {
+    setAudioModeAsync({
+      interruptionMode: 'mixWithOthers',
+      playsInSilentMode: false,
+    }).catch(() => {});
+
     try {
       playerRef.current = createAudioPlayer(REST_DONE_SOUND);
+      uiClickPlayerRef.current = createAudioPlayer(UI_CLICK_SOUND);
+      setCheckPlayerRef.current = createAudioPlayer(SET_CHECK_SOUND);
     } catch (error) {
-      console.warn('[audio] Failed to initialize player:', error);
+      console.warn('[audio] Failed to initialize players:', error);
     }
     return () => {
-      try {
-        playerRef.current?.release();
-      } catch {
-        // ignore cleanup error
+      for (const ref of [playerRef, uiClickPlayerRef, setCheckPlayerRef]) {
+        try {
+          ref.current?.release();
+        } catch {
+          // ignore cleanup error
+        }
+        ref.current = null;
       }
-      playerRef.current = null;
     };
+  }, []);
+
+  const playUiSound = useCallback((kind: UiSoundKind = 'click') => {
+    if (!settingsRef.current.uiSoundsEnabled) return;
+    const player = kind === 'check' ? setCheckPlayerRef.current : uiClickPlayerRef.current;
+    if (!player) return;
+    Promise.resolve(player.seekTo(0))
+      .then(() => {
+        player.play();
+      })
+      .catch(() => {});
   }, []);
 
   const triggerRestCompleteFeedback = useCallback(async () => {
@@ -732,6 +776,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     activeSession,
     settings,
     themeColors,
+    reduceMotionEnabled,
     notificationGranted,
     restTimer,
     restRemainingSec,
@@ -739,6 +784,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     availableUpdate,
     updateModalVisible,
     isCheckingUpdate,
+    playUiSound,
     checkUpdates,
     dismissUpdateModal,
     openUpdateModal,

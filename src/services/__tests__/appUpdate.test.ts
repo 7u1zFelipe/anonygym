@@ -1,6 +1,10 @@
 import {
+  calculateDownloadProgress,
   checkForAppUpdate,
   compareSemVer,
+  formatBytesToMB,
+  formatDownloadProgressText,
+  getApkFileName,
   isSafeReleaseUrl,
   parseGitHubRelease,
   parseSemVer,
@@ -153,6 +157,35 @@ describe('appUpdate service', () => {
       if (resOffline.status === 'error') {
         expect(resOffline.reason).toBe('offline');
       }
+    });
+  });
+
+  describe('in-app APK download helpers', () => {
+    it('builds safe deterministic APK file names from SemVer', () => {
+      expect(getApkFileName('v1.3.0')).toBe('anonygym-1.3.0.apk');
+      expect(getApkFileName('1.3')).toBe('anonygym-1.3.0.apk');
+      expect(getApkFileName('invalid/../evil')).toBe('anonygym-update.apk');
+      expect(getApkFileName(null)).toBe('anonygym-update.apk');
+    });
+
+    it('calculates progress ratio and clamps edge cases (0, >100%, unknown total)', () => {
+      expect(calculateDownloadProgress(0, 1000)).toEqual({ ratio: 0, percent: 0 });
+      expect(calculateDownloadProgress(500, 1000)).toEqual({ ratio: 0.5, percent: 50 });
+      expect(calculateDownloadProgress(1500, 1000)).toEqual({ ratio: 1, percent: 100 });
+      expect(calculateDownloadProgress(-10, 1000)).toEqual({ ratio: 0, percent: 0 });
+      expect(calculateDownloadProgress(500, -1)).toEqual({ ratio: null, percent: null });
+      expect(calculateDownloadProgress(500, 0)).toEqual({ ratio: null, percent: null });
+    });
+
+    it('formats byte counts in PT-BR megabytes and download progress labels', () => {
+      expect(formatBytesToMB(0)).toBe('0,0 MB');
+      expect(formatBytesToMB(-50)).toBe('0,0 MB');
+      expect(formatBytesToMB(1024 * 1024 * 12.5)).toBe('12,5 MB');
+
+      const total = 40 * 1024 * 1024;
+      const half = 20 * 1024 * 1024;
+      expect(formatDownloadProgressText(half, total)).toBe('20,0 MB de 40,0 MB • 50%');
+      expect(formatDownloadProgressText(half, -1)).toBe('20,0 MB baixados');
     });
   });
 });

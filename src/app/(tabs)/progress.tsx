@@ -10,15 +10,23 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { MotionPressable } from '../../components/MotionPressable';
 import { WeightChart } from '../../components/WeightChart';
 import { useApp } from '../../context/AppContext';
 import { formatShortDatePT } from '../../services/dateUtils';
 import { calculateProgressStats } from '../../services/statsAndCalendar';
-import { radii, spacing, typography } from '../../theme/tokens';
+import { borders, elevation, radii, spacing, typography } from '../../theme/tokens';
 
 export default function ProgressScreen() {
-  const { themeColors, history, weeklyPlan, weights, addWeightEntry, deleteWeightEntry } =
-    useApp();
+  const {
+    themeColors,
+    settings,
+    history,
+    weeklyPlan,
+    weights,
+    addWeightEntry,
+    deleteWeightEntry,
+  } = useApp();
 
   const [modalVisible, setModalVisible] = useState(false);
   const [weightInput, setWeightInput] = useState('');
@@ -41,32 +49,8 @@ export default function ProgressScreen() {
     setModalVisible(false);
   };
 
-  const statCards = [
-    {
-      label: 'Total de treinos',
-      value: String(stats.totalWorkouts),
-      icon: 'checkmark-done-outline' as const,
-      color: themeColors.success,
-    },
-    {
-      label: 'Na semana',
-      value: `${stats.workoutsThisWeek}/6`,
-      icon: 'calendar-outline' as const,
-      color: themeColors.primary,
-    },
-    {
-      label: 'Sequência atual',
-      value: `${stats.currentStreak} ${stats.currentStreak === 1 ? 'dia' : 'dias'}`,
-      icon: 'flame-outline' as const,
-      color: themeColors.warning,
-    },
-    {
-      label: 'Tempo total',
-      value: `${stats.totalMinutes} min`,
-      icon: 'time-outline' as const,
-      color: themeColors.primary,
-    },
-  ];
+  const cardElevation = settings.theme === 'light' ? elevation.sm : elevation.none;
+  const latestWeight = weights.length > 0 ? weights[weights.length - 1].weightKg : null;
 
   return (
     <SafeAreaView
@@ -74,41 +58,189 @@ export default function ProgressScreen() {
       style={[styles.safe, { backgroundColor: themeColors.background }]}
     >
       <ScrollView contentContainerStyle={styles.container}>
-        <Text
-          style={[typography.titleLg, { color: themeColors.textPrimary }]}
-          accessibilityRole="header"
-        >
-          Evolução e Estatísticas
-        </Text>
-
-        {/* Stats Grid */}
-        <View style={styles.statsGrid}>
-          {statCards.map((item) => (
-            <View
-              key={item.label}
-              style={[styles.statCard, { backgroundColor: themeColors.surface }]}
-              accessible={true}
-              accessibilityLabel={`${item.label}: ${item.value}`}
-            >
-              <Ionicons name={item.icon} size={22} color={item.color} />
-              <Text style={[typography.displaySm, { color: themeColors.textPrimary }]}>
-                {item.value}
-              </Text>
-              <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
-                {item.label}
-              </Text>
-            </View>
-          ))}
+        <View style={styles.headerBlock}>
+          <Text style={[typography.kicker, { color: themeColors.primary }]}>
+            Desempenho
+          </Text>
+          <Text
+            style={[typography.displaySm, { color: themeColors.textPrimary }]}
+            accessibilityRole="header"
+          >
+            Evolução
+          </Text>
         </View>
 
-        {/* Weekly Frequency Card */}
-        <View style={[styles.sectionCard, { backgroundColor: themeColors.surface }]}>
-          <View style={styles.rowBetween}>
-            <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
-              Frequência semanal média
+        {/* Bento Hero Card: Streak + Weekly 6-block progress */}
+        <View
+          style={[
+            styles.heroCard,
+            cardElevation,
+            {
+              backgroundColor: themeColors.surfaceAccent,
+              borderColor: themeColors.borderSubtle,
+            },
+          ]}
+        >
+          <View style={[styles.accentTop, { backgroundColor: themeColors.primary }]} />
+          <View style={styles.heroRow}>
+            <View
+              style={styles.heroLeft}
+              accessible={true}
+              accessibilityLabel={`Sequência atual: ${stats.currentStreak} ${
+                stats.currentStreak === 1 ? 'dia' : 'dias'
+              }`}
+            >
+              <View style={styles.streakHeader}>
+                <View
+                  style={[
+                    styles.miniIconBadge,
+                    { backgroundColor: themeColors.warningSoft },
+                  ]}
+                >
+                  <Ionicons name="flame" size={14} color={themeColors.warning} />
+                </View>
+                <Text style={[typography.kicker, { color: themeColors.textSecondary }]}>
+                  Sequência atual
+                </Text>
+              </View>
+              <View style={styles.metricLine}>
+                <Text
+                  style={[typography.metricLg, { color: themeColors.textPrimary }]}
+                  maxFontSizeMultiplier={1.35}
+                >
+                  {stats.currentStreak}
+                </Text>
+                <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
+                  {stats.currentStreak === 1 ? 'DIA' : 'DIAS'}
+                </Text>
+              </View>
+            </View>
+
+            <View
+              style={[
+                styles.heroDivider,
+                { backgroundColor: themeColors.borderSubtle },
+              ]}
+            />
+
+            <View
+              style={styles.heroRight}
+              accessible={true}
+              accessibilityLabel={`Treinos na semana: ${stats.workoutsThisWeek} de 6`}
+            >
+              <Text style={[typography.kicker, { color: themeColors.textSecondary }]}>
+                Na semana
+              </Text>
+              <Text style={[typography.metricMd, { color: themeColors.primary }]}>
+                {stats.workoutsThisWeek}/6
+              </Text>
+              <View style={styles.weekBarsRow}>
+                {Array.from({ length: 6 }, (_, i) => (
+                  <View
+                    key={i}
+                    style={[
+                      styles.weekBarBlock,
+                      {
+                        backgroundColor:
+                          i < stats.workoutsThisWeek
+                            ? themeColors.primary
+                            : themeColors.surface,
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
+            </View>
+          </View>
+        </View>
+
+        {/* Secondary KPI Pair */}
+        <View style={styles.pairRow}>
+          <View
+            style={[
+              styles.kpiCard,
+              cardElevation,
+              {
+                backgroundColor: themeColors.surface,
+                borderColor: themeColors.borderSubtle,
+              },
+            ]}
+            accessible={true}
+            accessibilityLabel={`Total de treinos: ${stats.totalWorkouts}`}
+          >
+            <View
+              style={[
+                styles.kpiIcon,
+                { backgroundColor: themeColors.successSoft },
+              ]}
+            >
+              <Ionicons name="checkmark-done" size={18} color={themeColors.success} />
+            </View>
+            <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
+              Total de treinos
             </Text>
-            <Text style={[typography.titleMd, { color: themeColors.primary }]}>
-              {stats.weeklyFrequency}x / sem
+            <Text
+              style={[typography.metricLg, { color: themeColors.textPrimary }]}
+              maxFontSizeMultiplier={1.35}
+            >
+              {stats.totalWorkouts}
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.kpiCard,
+              cardElevation,
+              {
+                backgroundColor: themeColors.surface,
+                borderColor: themeColors.borderSubtle,
+              },
+            ]}
+            accessible={true}
+            accessibilityLabel={`Tempo acumulado: ${stats.totalMinutes} minutos`}
+          >
+            <View
+              style={[
+                styles.kpiIcon,
+                { backgroundColor: themeColors.primarySoft },
+              ]}
+            >
+              <Ionicons name="time-outline" size={18} color={themeColors.primary} />
+            </View>
+            <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
+              Tempo acumulado
+            </Text>
+            <View style={styles.metricLine}>
+              <Text
+                style={[typography.metricLg, { color: themeColors.textPrimary }]}
+                maxFontSizeMultiplier={1.35}
+              >
+                {stats.totalMinutes}
+              </Text>
+              <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
+                MIN
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Weekly Frequency Strip */}
+        <View
+          style={[
+            styles.sectionCard,
+            cardElevation,
+            {
+              backgroundColor: themeColors.surface,
+              borderColor: themeColors.borderSubtle,
+            },
+          ]}
+        >
+          <View style={styles.rowBetween}>
+            <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
+              Frequência média
+            </Text>
+            <Text style={[typography.metricMd, { color: themeColors.primary }]}>
+              {stats.weeklyFrequency}× / SEM
             </Text>
           </View>
           {history.length === 0 && (
@@ -118,18 +250,37 @@ export default function ProgressScreen() {
           )}
         </View>
 
-        {/* Body Weight Evolution */}
-        <View style={[styles.sectionCard, { backgroundColor: themeColors.surface }]}>
+        {/* Body Weight Card */}
+        <View
+          style={[
+            styles.sectionCard,
+            cardElevation,
+            {
+              backgroundColor: themeColors.surface,
+              borderColor: themeColors.borderSubtle,
+            },
+          ]}
+        >
           <View style={styles.rowBetween}>
-            <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
-              Peso Corporal (kg)
-            </Text>
-            <Pressable
+            <View>
+              <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
+                Peso corporal
+              </Text>
+              <Text style={[typography.metricMd, { color: themeColors.textPrimary }]}>
+                {latestWeight !== null ? `${latestWeight.toFixed(1)} kg` : '—'}
+              </Text>
+            </View>
+
+            <MotionPressable
+              preset="chip"
+              sound="click"
+              borderRadius={radii.md}
               onPress={() => {
                 setWeightError('');
                 setModalVisible(true);
               }}
-              style={[
+              rippleColor={themeColors.primaryContrast + '2E'}
+              contentStyle={[
                 styles.addBtn,
                 { backgroundColor: themeColors.primary },
               ]}
@@ -138,40 +289,49 @@ export default function ProgressScreen() {
             >
               <Ionicons name="add" size={18} color={themeColors.primaryContrast} />
               <Text style={[typography.labelSm, { color: themeColors.primaryContrast }]}>
-                Registrar peso
+                Registrar
               </Text>
-            </Pressable>
+            </MotionPressable>
           </View>
 
           <WeightChart entries={weights} />
 
           {weights.length > 0 && (
             <View style={styles.weightList}>
-              {[...weights].reverse().slice(0, 6).map((w) => (
-                <View
-                  key={w.id}
-                  style={[
-                    styles.weightRow,
-                    { borderBottomColor: themeColors.border + '26' },
-                  ]}
-                >
-                  <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
-                    {formatShortDatePT(w.dateKey)}
-                  </Text>
-                  <Text style={[typography.bodyLg, { color: themeColors.textPrimary, fontWeight: '600' }]}>
-                    {w.weightKg.toFixed(1)} kg
-                  </Text>
-                  <Pressable
-                    onPress={() => deleteWeightEntry(w.id)}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                    style={styles.deleteBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Excluir registro de ${w.weightKg.toFixed(1)} quilos`}
+              {[...weights]
+                .reverse()
+                .slice(0, 6)
+                .map((w, idx, arr) => (
+                  <View
+                    key={w.id}
+                    style={[
+                      styles.weightRow,
+                      idx < arr.length - 1 && {
+                        borderBottomWidth: borders.hairline,
+                        borderBottomColor: themeColors.borderSubtle,
+                      },
+                    ]}
                   >
-                    <Ionicons name="trash-outline" size={18} color={themeColors.danger} />
-                  </Pressable>
-                </View>
-              ))}
+                    <Text style={[typography.metricSm, { color: themeColors.textSecondary }]}>
+                      {formatShortDatePT(w.dateKey)}
+                    </Text>
+                    <Text style={[typography.metricSm, { color: themeColors.textPrimary }]}>
+                      {w.weightKg.toFixed(1)} kg
+                    </Text>
+                    <MotionPressable
+                      preset="iconAction"
+                      haptic="selection"
+                      borderRadius={radii.sm}
+                      onPress={() => deleteWeightEntry(w.id)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      contentStyle={styles.deleteBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Excluir registro de ${w.weightKg.toFixed(1)} quilos`}
+                    >
+                      <Ionicons name="trash-outline" size={18} color={themeColors.danger} />
+                    </MotionPressable>
+                  </View>
+                ))}
             </View>
           )}
         </View>
@@ -185,9 +345,24 @@ export default function ProgressScreen() {
         onRequestClose={() => setModalVisible(false)}
         accessibilityViewIsModal={true}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: themeColors.surface }]}>
-            <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
+        <View style={[styles.modalBackdrop, { backgroundColor: themeColors.backdrop }]}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setModalVisible(false)}
+          />
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: themeColors.surface,
+                borderColor: themeColors.borderSubtle,
+              },
+            ]}
+          >
+            <Text style={[typography.kicker, { color: themeColors.primary }]}>
+              Novo registro
+            </Text>
+            <Text style={[typography.titleLg, { color: themeColors.textPrimary }]}>
               Registrar peso atual
             </Text>
             <TextInput
@@ -195,7 +370,7 @@ export default function ProgressScreen() {
               onChangeText={setWeightInput}
               keyboardType="decimal-pad"
               placeholder="Ex.: 74,5"
-              placeholderTextColor={themeColors.textSecondary}
+              placeholderTextColor={themeColors.textMuted}
               autoFocus
               style={[
                 styles.input,
@@ -209,20 +384,25 @@ export default function ProgressScreen() {
               accessibilityLabel="Peso em quilogramas"
             />
             {weightError ? (
-              <Text accessibilityRole="alert" style={[typography.bodyMd, { color: themeColors.danger }]}>
+              <Text
+                accessibilityRole="alert"
+                style={[typography.bodyMd, { color: themeColors.danger }]}
+              >
                 {weightError}
               </Text>
             ) : null}
 
             <View style={styles.modalActions}>
-              <Pressable
+              <MotionPressable
+                preset="chip"
+                style={{ flex: 1 }}
                 onPress={() => setModalVisible(false)}
-                style={[
+                contentStyle={[
                   styles.modalBtn,
                   {
                     backgroundColor: themeColors.surfaceElevated,
-                    borderColor: themeColors.border,
-                    borderWidth: 1,
+                    borderColor: themeColors.borderSubtle,
+                    borderWidth: borders.thin,
                   },
                 ]}
                 accessibilityRole="button"
@@ -230,17 +410,24 @@ export default function ProgressScreen() {
                 <Text style={[typography.labelLg, { color: themeColors.textPrimary }]}>
                   Cancelar
                 </Text>
-              </Pressable>
+              </MotionPressable>
 
-              <Pressable
+              <MotionPressable
+                preset="primaryCta"
+                sound="check"
+                style={{ flex: 1 }}
                 onPress={handleAddWeight}
-                style={[styles.modalBtn, { backgroundColor: themeColors.primary }]}
+                rippleColor={themeColors.primaryContrast + '2E'}
+                contentStyle={[
+                  styles.modalBtn,
+                  { backgroundColor: themeColors.primary },
+                ]}
                 accessibilityRole="button"
               >
                 <Text style={[typography.labelLg, { color: themeColors.primaryContrast }]}>
                   Salvar
                 </Text>
-              </Pressable>
+              </MotionPressable>
             </View>
           </View>
         </View>
@@ -255,22 +442,91 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.md,
     paddingBottom: spacing.xxl,
+    maxWidth: 640,
+    width: '100%',
+    alignSelf: 'center',
   },
-  statsGrid: {
+  headerBlock: {
+    gap: 2,
+  },
+  heroCard: {
+    borderRadius: radii.xl,
+    borderWidth: borders.thin,
+    overflow: 'hidden',
+  },
+  accentTop: {
+    height: borders.accentBar,
+    width: '100%',
+  },
+  heroRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  heroLeft: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  streakHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  miniIconBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: radii.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  metricLine: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
+  },
+  heroDivider: {
+    width: borders.thin,
+    alignSelf: 'stretch',
+    marginVertical: 4,
+  },
+  heroRight: {
+    flex: 1,
+    gap: 6,
+  },
+  weekBarsRow: {
+    flexDirection: 'row',
+    gap: 4,
+    marginTop: 2,
+  },
+  weekBarBlock: {
+    flex: 1,
+    height: 6,
+    borderRadius: radii.pill,
+  },
+  pairRow: {
+    flexDirection: 'row',
     gap: spacing.sm,
   },
-  statCard: {
-    width: '48%',
-    flexGrow: 1,
+  kpiCard: {
+    flex: 1,
     borderRadius: radii.lg,
+    borderWidth: borders.thin,
     padding: spacing.md,
-    gap: spacing.xxs,
+    gap: 6,
+  },
+  kpiIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: radii.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
   },
   sectionCard: {
-    borderRadius: radii.lg,
-    padding: spacing.md,
+    borderRadius: radii.xl,
+    borderWidth: borders.thin,
+    padding: spacing.lg,
     gap: spacing.sm,
   },
   rowBetween: {
@@ -281,8 +537,7 @@ const styles = StyleSheet.create({
   },
   addBtn: {
     minHeight: 40,
-    borderRadius: radii.sm,
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -295,39 +550,38 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: spacing.xs,
-    borderBottomWidth: 1,
   },
   deleteBtn: {
-    minWidth: 44,
-    minHeight: 44,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
     justifyContent: 'center',
     padding: spacing.lg,
   },
   modalCard: {
-    borderRadius: radii.lg,
+    borderRadius: radii.xl,
+    borderWidth: borders.thin,
     padding: spacing.lg,
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   input: {
-    minHeight: 48,
-    borderRadius: radii.sm,
-    borderWidth: 1,
+    minHeight: 50,
+    borderRadius: radii.md,
+    borderWidth: borders.thin,
     paddingHorizontal: spacing.md,
+    marginTop: spacing.xxs,
   },
   modalActions: {
     flexDirection: 'row',
     gap: spacing.sm,
+    marginTop: spacing.xs,
   },
   modalBtn: {
-    flex: 1,
     minHeight: 48,
-    borderRadius: radii.md,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -11,9 +11,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { ExerciseIllustration } from '../components/ExerciseIllustration';
+import { MotionPressable } from '../components/MotionPressable';
 import { useApp } from '../context/AppContext';
 import { EXERCISES, getExerciseById } from '../data/exercises';
-import { radii, spacing, typography } from '../theme/tokens';
+import { borders, radii, spacing, typography } from '../theme/tokens';
 import { Exercise, MuscleGroup } from '../types';
 
 const MUSCLE_FILTERS: ('Todos' | MuscleGroup)[] = [
@@ -61,9 +62,18 @@ export default function ExerciseLibraryScreen() {
       .filter(Boolean);
 
     return (
-      <View style={[styles.card, { backgroundColor: themeColors.surface }]}>
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: themeColors.surface,
+            borderColor: expanded ? themeColors.primary : themeColors.borderSubtle,
+          },
+        ]}
+      >
         <Pressable
           onPress={() => setExpandedId(expanded ? null : item.id)}
+          android_ripple={{ color: themeColors.primarySoft }}
           style={styles.cardTop}
           accessibilityRole="button"
           accessibilityState={{ expanded }}
@@ -71,24 +81,53 @@ export default function ExerciseLibraryScreen() {
             expanded ? 'recolher' : 'ver'
           } detalhes`}
         >
-          <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flex: 1, gap: 4 }}>
             <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
               {item.name}
             </Text>
-            <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
-              {item.primaryMuscle} • {item.difficulty} •{' '}
-              {item.equipments.includes('nenhum') ? 'Sem equipamento' : item.equipments.join(', ')}
-            </Text>
+            <View style={styles.metaRow}>
+              <View
+                style={[
+                  styles.muscleTag,
+                  { backgroundColor: themeColors.primarySoft },
+                ]}
+              >
+                <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                  {item.primaryMuscle}
+                </Text>
+              </View>
+              <Text style={[typography.caption, { color: themeColors.textSecondary }]}>
+                {item.difficulty} •{' '}
+                {item.equipments.includes('nenhum')
+                  ? 'Sem equipamento'
+                  : item.equipments.join(', ')}
+              </Text>
+            </View>
           </View>
-          <Ionicons
-            name={expanded ? 'chevron-up' : 'chevron-down'}
-            size={20}
-            color={themeColors.textSecondary}
-          />
+          <View
+            style={[
+              styles.chevronCircle,
+              {
+                backgroundColor: themeColors.surfaceElevated,
+                borderColor: themeColors.borderSubtle,
+              },
+            ]}
+          >
+            <Ionicons
+              name={expanded ? 'chevron-up' : 'chevron-down'}
+              size={18}
+              color={expanded ? themeColors.primary : themeColors.textSecondary}
+            />
+          </View>
         </Pressable>
 
         {expanded && (
-          <View style={[styles.details, { borderTopColor: themeColors.border + '33' }]}>
+          <View
+            style={[
+              styles.details,
+              { borderTopColor: themeColors.borderSubtle },
+            ]}
+          >
             <ExerciseIllustration
               illustrationKey={item.illustrationKey}
               exerciseName={item.name}
@@ -99,16 +138,36 @@ export default function ExerciseLibraryScreen() {
                 Músculos secundários: {item.secondaryMuscles.join(', ')}
               </Text>
             )}
-            <Text style={[typography.labelSm, { color: themeColors.primary, marginTop: 4 }]}>
+            <Text
+              style={[
+                typography.kicker,
+                { color: themeColors.primary, marginTop: spacing.xs },
+              ]}
+            >
               EXECUÇÃO
             </Text>
             {item.instructions.map((step, idx) => (
-              <Text key={idx} style={[typography.bodyMd, { color: themeColors.textPrimary }]}>
-                {idx + 1}. {step}
-              </Text>
+              <View key={idx} style={styles.stepRow}>
+                <Text style={[typography.metricSm, { color: themeColors.primary, width: 22 }]}>
+                  {String(idx + 1).padStart(2, '0')}
+                </Text>
+                <Text
+                  style={[
+                    typography.bodyMd,
+                    { color: themeColors.textPrimary, flex: 1 },
+                  ]}
+                >
+                  {step}
+                </Text>
+              </View>
             ))}
             {altNames.length > 0 && (
-              <Text style={[typography.bodyMd, { color: themeColors.textSecondary, marginTop: 4 }]}>
+              <Text
+                style={[
+                  typography.bodyMd,
+                  { color: themeColors.textSecondary, marginTop: spacing.xs },
+                ]}
+              >
                 Alternativas: {altNames.join(', ')}
               </Text>
             )}
@@ -124,35 +183,70 @@ export default function ExerciseLibraryScreen() {
       style={[styles.safe, { backgroundColor: themeColors.background }]}
     >
       <View style={styles.filtersBox}>
-        <TextInput
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Buscar exercício ou músculo..."
-          placeholderTextColor={themeColors.textSecondary}
+        <View
           style={[
-            styles.searchInput,
-            typography.bodyLg,
+            styles.searchWrap,
             {
-              backgroundColor: themeColors.surface,
-              borderColor: themeColors.border + '66',
-              color: themeColors.textPrimary,
+              backgroundColor: themeColors.surfaceElevated,
+              borderColor: themeColors.borderSubtle,
             },
           ]}
-          accessibilityLabel="Buscar exercício"
-        />
+        >
+          <Ionicons
+            name="search-outline"
+            size={18}
+            color={themeColors.textMuted}
+          />
+          <TextInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Buscar exercício ou músculo..."
+            placeholderTextColor={themeColors.textMuted}
+            style={[
+              styles.searchInput,
+              typography.bodyLg,
+              { color: themeColors.textPrimary },
+            ]}
+            accessibilityLabel="Buscar exercício"
+          />
+          {search.length > 0 && (
+            <MotionPressable
+              preset="iconAction"
+              haptic="selection"
+              borderRadius={radii.pill}
+              onPress={() => setSearch('')}
+              contentStyle={styles.clearSearchBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Limpar busca"
+            >
+              <Ionicons
+                name="close-circle"
+                size={18}
+                color={themeColors.textSecondary}
+              />
+            </MotionPressable>
+          )}
+        </View>
 
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.chipsRow}
         >
-          <Pressable
+          <MotionPressable
+            preset="chip"
+            haptic="selection"
+            borderRadius={radii.pill}
             onPress={() => setOnlyNoEquipment((v) => !v)}
-            style={[
+            contentStyle={[
               styles.chip,
               {
-                backgroundColor: onlyNoEquipment ? themeColors.success : themeColors.surface,
-                borderColor: onlyNoEquipment ? themeColors.success : themeColors.border,
+                backgroundColor: onlyNoEquipment
+                  ? themeColors.success
+                  : themeColors.surface,
+                borderColor: onlyNoEquipment
+                  ? themeColors.success
+                  : themeColors.borderSubtle,
               },
             ]}
             accessibilityRole="checkbox"
@@ -163,26 +257,33 @@ export default function ExerciseLibraryScreen() {
                 typography.labelSm,
                 {
                   color: onlyNoEquipment
-                    ? themeColors.primaryContrast
+                    ? themeColors.successContrast
                     : themeColors.textPrimary,
                 },
               ]}
             >
               Sem equipamento
             </Text>
-          </Pressable>
+          </MotionPressable>
 
           {MUSCLE_FILTERS.map((m) => {
             const active = selectedMuscle === m;
             return (
-              <Pressable
+              <MotionPressable
                 key={m}
+                preset="chip"
+                haptic="selection"
+                borderRadius={radii.pill}
                 onPress={() => setSelectedMuscle(m)}
-                style={[
+                contentStyle={[
                   styles.chip,
                   {
-                    backgroundColor: active ? themeColors.primary : themeColors.surface,
-                    borderColor: active ? themeColors.primary : themeColors.border,
+                    backgroundColor: active
+                      ? themeColors.primary
+                      : themeColors.surface,
+                    borderColor: active
+                      ? themeColors.primary
+                      : themeColors.borderSubtle,
                   },
                 ]}
                 accessibilityRole="button"
@@ -192,16 +293,22 @@ export default function ExerciseLibraryScreen() {
                   style={[
                     typography.labelSm,
                     {
-                      color: active ? themeColors.primaryContrast : themeColors.textPrimary,
+                      color: active
+                        ? themeColors.primaryContrast
+                        : themeColors.textPrimary,
                     },
                   ]}
                 >
                   {m}
                 </Text>
-              </Pressable>
+              </MotionPressable>
             );
           })}
         </ScrollView>
+
+        <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
+          {filtered.length} {filtered.length === 1 ? 'EXERCÍCIO' : 'EXERCÍCIOS'}
+        </Text>
       </View>
 
       <FlatList
@@ -211,21 +318,43 @@ export default function ExerciseLibraryScreen() {
         contentContainerStyle={styles.list}
         ListEmptyComponent={
           <View style={styles.emptyBox}>
-            <Text style={[typography.bodyLg, { color: themeColors.textSecondary }]}>
+            <Ionicons
+              name="barbell-outline"
+              size={34}
+              color={themeColors.textMuted}
+            />
+            <Text
+              style={[
+                typography.bodyLg,
+                { color: themeColors.textSecondary, textAlign: 'center' },
+              ]}
+            >
               Nenhum exercício encontrado com esses filtros.
             </Text>
-            <Pressable
+            <MotionPressable
+              preset="primaryCta"
+              sound="click"
+              borderRadius={radii.md}
               onPress={() => {
                 setSearch('');
                 setSelectedMuscle('Todos');
                 setOnlyNoEquipment(false);
               }}
-              style={[styles.clearBtn, { backgroundColor: themeColors.primary }]}
+              contentStyle={[
+                styles.clearBtn,
+                { backgroundColor: themeColors.primary },
+              ]}
+              accessibilityRole="button"
             >
-              <Text style={[typography.labelSm, { color: themeColors.primaryContrast }]}>
+              <Text
+                style={[
+                  typography.labelSm,
+                  { color: themeColors.primaryContrast },
+                ]}
+              >
                 Limpar filtros
               </Text>
-            </Pressable>
+            </MotionPressable>
           </View>
         }
       />
@@ -238,45 +367,87 @@ const styles = StyleSheet.create({
   filtersBox: {
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
+    gap: spacing.xs,
+  },
+  searchWrap: {
+    minHeight: 48,
+    borderRadius: radii.md,
+    borderWidth: borders.thin,
+    paddingHorizontal: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: spacing.xs,
   },
   searchInput: {
-    minHeight: 48,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    paddingHorizontal: spacing.md,
+    flex: 1,
+    minHeight: 46,
+  },
+  clearSearchBtn: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   chipsRow: {
     gap: spacing.xs,
     paddingVertical: spacing.xxs,
   },
   chip: {
-    minHeight: 40,
+    minHeight: 38,
     borderRadius: radii.pill,
-    borderWidth: 1,
+    borderWidth: borders.thin,
     paddingHorizontal: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   list: {
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.xs,
     gap: spacing.sm,
     paddingBottom: spacing.xxl,
   },
   card: {
     borderRadius: radii.lg,
-    padding: spacing.md,
-    gap: spacing.sm,
+    borderWidth: borders.thin,
+    overflow: 'hidden',
   },
   cardTop: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    padding: spacing.md,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  muscleTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radii.xs,
+  },
+  chevronCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: radii.pill,
+    borderWidth: borders.thin,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   details: {
-    borderTopWidth: 1,
-    paddingTop: spacing.sm,
-    gap: 4,
+    borderTopWidth: borders.thin,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+    gap: spacing.xs,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.xs,
   },
   emptyBox: {
     padding: spacing.xl,
@@ -286,7 +457,7 @@ const styles = StyleSheet.create({
   clearBtn: {
     minHeight: 44,
     borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
     alignItems: 'center',
     justifyContent: 'center',
   },

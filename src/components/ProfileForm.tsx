@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,7 +8,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
-import { radii, spacing, typography } from '../theme/tokens';
+import { borders, radii, spacing, typography } from '../theme/tokens';
 import {
   EquipmentType,
   ExperienceLevel,
@@ -17,6 +16,7 @@ import {
   SexOption,
   UserProfile,
 } from '../types';
+import { MotionPressable } from './MotionPressable';
 
 export type ProfileFormData = Omit<
   UserProfile,
@@ -147,14 +147,28 @@ export const ProfileForm: React.FC<Props> = ({
     },
   ];
 
+  const cardSurface = [
+    styles.card,
+    {
+      backgroundColor: themeColors.surface,
+      borderColor: themeColors.borderSubtle,
+    },
+  ];
+
   return (
     <ScrollView
       contentContainerStyle={styles.container}
       keyboardShouldPersistTaps="handled"
     >
       {/* Dados corporais */}
-      <View style={[styles.card, { backgroundColor: themeColors.surface }]}>
-        <Text style={[typography.titleMd, { color: themeColors.textPrimary }]} accessibilityRole="header">
+      <View style={cardSurface}>
+        <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
+          Biometria
+        </Text>
+        <Text
+          style={[typography.titleMd, { color: themeColors.textPrimary }]}
+          accessibilityRole="header"
+        >
           Sobre você
         </Text>
 
@@ -168,7 +182,7 @@ export const ProfileForm: React.FC<Props> = ({
               onChangeText={setAgeText}
               keyboardType="numeric"
               placeholder="Ex.: 28"
-              placeholderTextColor={themeColors.textSecondary}
+              placeholderTextColor={themeColors.textMuted}
               style={inputStyle(!!errors.age)}
               accessibilityLabel="Idade em anos"
             />
@@ -183,7 +197,7 @@ export const ProfileForm: React.FC<Props> = ({
               onChangeText={setWeightText}
               keyboardType="decimal-pad"
               placeholder="Ex.: 74,5"
-              placeholderTextColor={themeColors.textSecondary}
+              placeholderTextColor={themeColors.textMuted}
               style={inputStyle(!!errors.weight)}
               accessibilityLabel="Peso em quilogramas"
             />
@@ -198,7 +212,7 @@ export const ProfileForm: React.FC<Props> = ({
               onChangeText={setHeightText}
               keyboardType="numeric"
               placeholder="Ex.: 175"
-              placeholderTextColor={themeColors.textSecondary}
+              placeholderTextColor={themeColors.textMuted}
               style={inputStyle(!!errors.height)}
               accessibilityLabel="Altura em centímetros"
             />
@@ -230,14 +244,17 @@ export const ProfileForm: React.FC<Props> = ({
           {SEX_OPTIONS.map((opt) => {
             const active = sex === opt.value;
             return (
-              <Pressable
+              <MotionPressable
                 key={String(opt.value)}
+                preset="chip"
+                haptic="selection"
+                borderRadius={radii.sm}
                 onPress={() => setSex(opt.value)}
-                style={[
+                contentStyle={[
                   styles.chip,
                   {
                     backgroundColor: active ? themeColors.primary : themeColors.surfaceElevated,
-                    borderColor: active ? themeColors.primary : themeColors.border,
+                    borderColor: active ? themeColors.primary : themeColors.borderSubtle,
                   },
                 ]}
                 accessibilityRole="button"
@@ -245,36 +262,45 @@ export const ProfileForm: React.FC<Props> = ({
               >
                 <Text
                   style={[
-                    typography.bodyMd,
+                    typography.labelSm,
                     { color: active ? themeColors.primaryContrast : themeColors.textPrimary },
                   ]}
                 >
                   {opt.label}
                 </Text>
-              </Pressable>
+              </MotionPressable>
             );
           })}
         </View>
       </View>
 
       {/* Nível */}
-      <View style={[styles.card, { backgroundColor: themeColors.surface }]}>
-        <Text style={[typography.titleMd, { color: themeColors.textPrimary }]} accessibilityRole="header">
-          Nível de experiência
+      <View style={cardSurface}>
+        <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
+          Experiência
+        </Text>
+        <Text
+          style={[typography.titleMd, { color: themeColors.textPrimary }]}
+          accessibilityRole="header"
+        >
+          Nível atual
         </Text>
         {LEVELS.map((item) => {
           const active = level === item.value;
           return (
-            <Pressable
+            <MotionPressable
               key={item.value}
+              preset="card"
+              haptic="selection"
+              borderRadius={radii.md}
               onPress={() => setLevel(item.value)}
-              style={[
+              contentStyle={[
                 styles.optionRow,
                 {
                   backgroundColor: active
-                    ? themeColors.primary + '1F'
+                    ? themeColors.primarySoft
                     : themeColors.surfaceElevated,
-                  borderColor: active ? themeColors.primary : themeColors.border + '66',
+                  borderColor: active ? themeColors.primary : themeColors.borderSubtle,
                 },
               ]}
               accessibilityRole="button"
@@ -289,28 +315,37 @@ export const ProfileForm: React.FC<Props> = ({
                 </Text>
               </View>
               {active && <Ionicons name="checkmark-circle" size={22} color={themeColors.primary} />}
-            </Pressable>
+            </MotionPressable>
           );
         })}
       </View>
 
       {/* Objetivo */}
-      <View style={[styles.card, { backgroundColor: themeColors.surface }]}>
-        <Text style={[typography.titleMd, { color: themeColors.textPrimary }]} accessibilityRole="header">
+      <View style={cardSurface}>
+        <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
+          Meta
+        </Text>
+        <Text
+          style={[typography.titleMd, { color: themeColors.textPrimary }]}
+          accessibilityRole="header"
+        >
           Objetivo principal
         </Text>
         <View style={styles.chipWrap}>
           {GOALS.map((item) => {
             const active = goal === item.value;
             return (
-              <Pressable
+              <MotionPressable
                 key={item.value}
+                preset="chip"
+                haptic="selection"
+                borderRadius={radii.sm}
                 onPress={() => setGoal(item.value)}
-                style={[
+                contentStyle={[
                   styles.chip,
                   {
                     backgroundColor: active ? themeColors.primary : themeColors.surfaceElevated,
-                    borderColor: active ? themeColors.primary : themeColors.border,
+                    borderColor: active ? themeColors.primary : themeColors.borderSubtle,
                   },
                 ]}
                 accessibilityRole="button"
@@ -318,35 +353,44 @@ export const ProfileForm: React.FC<Props> = ({
               >
                 <Text
                   style={[
-                    typography.bodyMd,
+                    typography.labelSm,
                     { color: active ? themeColors.primaryContrast : themeColors.textPrimary },
                   ]}
                 >
                   {item.label}
                 </Text>
-              </Pressable>
+              </MotionPressable>
             );
           })}
         </View>
       </View>
 
       {/* Tempo disponível */}
-      <View style={[styles.card, { backgroundColor: themeColors.surface }]}>
-        <Text style={[typography.titleMd, { color: themeColors.textPrimary }]} accessibilityRole="header">
+      <View style={cardSurface}>
+        <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
+          Duração
+        </Text>
+        <Text
+          style={[typography.titleMd, { color: themeColors.textPrimary }]}
+          accessibilityRole="header"
+        >
           Tempo disponível por treino
         </Text>
         <View style={styles.chipWrap}>
           {DURATIONS.map((min) => {
             const active = timeMin === min;
             return (
-              <Pressable
+              <MotionPressable
                 key={min}
+                preset="chip"
+                haptic="selection"
+                borderRadius={radii.sm}
                 onPress={() => setTimeMin(min)}
-                style={[
+                contentStyle={[
                   styles.chip,
                   {
                     backgroundColor: active ? themeColors.primary : themeColors.surfaceElevated,
-                    borderColor: active ? themeColors.primary : themeColors.border,
+                    borderColor: active ? themeColors.primary : themeColors.borderSubtle,
                   },
                 ]}
                 accessibilityRole="button"
@@ -354,35 +398,44 @@ export const ProfileForm: React.FC<Props> = ({
               >
                 <Text
                   style={[
-                    typography.labelLg,
+                    typography.metricSm,
                     { color: active ? themeColors.primaryContrast : themeColors.textPrimary },
                   ]}
                 >
                   {min} min
                 </Text>
-              </Pressable>
+              </MotionPressable>
             );
           })}
         </View>
       </View>
 
       {/* Equipamentos */}
-      <View style={[styles.card, { backgroundColor: themeColors.surface }]}>
-        <Text style={[typography.titleMd, { color: themeColors.textPrimary }]} accessibilityRole="header">
+      <View style={cardSurface}>
+        <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
+          Estrutura
+        </Text>
+        <Text
+          style={[typography.titleMd, { color: themeColors.textPrimary }]}
+          accessibilityRole="header"
+        >
           Equipamentos em casa
         </Text>
         <View style={styles.chipWrap}>
           {EQUIPMENTS.map((eq) => {
             const active = equipments.includes(eq.value);
             return (
-              <Pressable
+              <MotionPressable
                 key={eq.value}
+                preset="chip"
+                haptic="selection"
+                borderRadius={radii.sm}
                 onPress={() => toggleEquipment(eq.value)}
-                style={[
+                contentStyle={[
                   styles.chip,
                   {
                     backgroundColor: active ? themeColors.primary : themeColors.surfaceElevated,
-                    borderColor: active ? themeColors.primary : themeColors.border,
+                    borderColor: active ? themeColors.primary : themeColors.borderSubtle,
                   },
                 ]}
                 accessibilityRole="checkbox"
@@ -390,36 +443,34 @@ export const ProfileForm: React.FC<Props> = ({
               >
                 <Text
                   style={[
-                    typography.bodyMd,
+                    typography.labelSm,
                     { color: active ? themeColors.primaryContrast : themeColors.textPrimary },
                   ]}
                 >
                   {eq.label}
                 </Text>
-              </Pressable>
+              </MotionPressable>
             );
           })}
         </View>
       </View>
 
-      <Pressable
-        onPress={validateAndSubmit}
+      <MotionPressable
+        preset="primaryCta"
+        sound="click"
         disabled={isSubmitting}
-        android_ripple={{ color: themeColors.primaryContrast + '29' }}
-        style={({ pressed }) => [
+        onPress={validateAndSubmit}
+        rippleColor={themeColors.primaryContrast + '2E'}
+        contentStyle={[
           styles.submitBtn,
-          {
-            backgroundColor: themeColors.primary,
-            opacity: isSubmitting ? 0.6 : pressed ? 0.9 : 1,
-          },
+          { backgroundColor: themeColors.primary },
         ]}
         accessibilityRole="button"
-        accessibilityState={{ disabled: isSubmitting }}
       >
         <Text style={[typography.labelLg, { color: themeColors.primaryContrast }]}>
           {isSubmitting ? 'GERANDO TREINO...' : submitLabel}
         </Text>
-      </Pressable>
+      </MotionPressable>
     </ScrollView>
   );
 };
@@ -429,9 +480,13 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.md,
     paddingBottom: spacing.xxxl,
+    maxWidth: 640,
+    width: '100%',
+    alignSelf: 'center',
   },
   card: {
-    borderRadius: radii.lg,
+    borderRadius: radii.xl,
+    borderWidth: borders.thin,
     padding: spacing.md,
     gap: spacing.sm,
   },
@@ -446,7 +501,7 @@ const styles = StyleSheet.create({
   input: {
     minHeight: 48,
     borderRadius: radii.sm,
-    borderWidth: 1,
+    borderWidth: borders.thin,
     paddingHorizontal: spacing.sm,
   },
   errorBox: {
@@ -459,17 +514,15 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   chip: {
-    minHeight: 48,
-    borderRadius: radii.sm,
-    borderWidth: 1,
+    minHeight: 46,
+    borderWidth: borders.thin,
     paddingHorizontal: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   optionRow: {
-    minHeight: 56,
-    borderRadius: radii.md,
-    borderWidth: 1,
+    minHeight: 58,
+    borderWidth: borders.thin,
     padding: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -477,7 +530,6 @@ const styles = StyleSheet.create({
   },
   submitBtn: {
     minHeight: 54,
-    borderRadius: radii.md,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: spacing.xs,

@@ -24,9 +24,39 @@ export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'dark',
   defaultRestSec: 60,
   soundEnabled: true,
+  uiSoundsEnabled: true,
   hapticsEnabled: true,
   notificationsEnabled: true,
 };
+
+export function normalizeSettings(raw: Partial<AppSettings> | null | undefined): AppSettings {
+  if (!raw || typeof raw !== 'object') {
+    return { ...DEFAULT_SETTINGS };
+  }
+  return {
+    theme: raw.theme === 'light' || raw.theme === 'dark' ? raw.theme : DEFAULT_SETTINGS.theme,
+    defaultRestSec:
+      typeof raw.defaultRestSec === 'number' &&
+      Number.isFinite(raw.defaultRestSec) &&
+      raw.defaultRestSec >= 10
+        ? Math.round(raw.defaultRestSec)
+        : DEFAULT_SETTINGS.defaultRestSec,
+    soundEnabled:
+      typeof raw.soundEnabled === 'boolean' ? raw.soundEnabled : DEFAULT_SETTINGS.soundEnabled,
+    uiSoundsEnabled:
+      typeof raw.uiSoundsEnabled === 'boolean'
+        ? raw.uiSoundsEnabled
+        : DEFAULT_SETTINGS.uiSoundsEnabled,
+    hapticsEnabled:
+      typeof raw.hapticsEnabled === 'boolean'
+        ? raw.hapticsEnabled
+        : DEFAULT_SETTINGS.hapticsEnabled,
+    notificationsEnabled:
+      typeof raw.notificationsEnabled === 'boolean'
+        ? raw.notificationsEnabled
+        : DEFAULT_SETTINGS.notificationsEnabled,
+  };
+}
 
 async function safeGetJSON<T>(key: string): Promise<T | null> {
   try {
@@ -87,7 +117,7 @@ export const storage = {
       weights: Array.isArray(weights) ? weights : [],
       activeSession,
       restTimer,
-      settings: settings ? { ...DEFAULT_SETTINGS, ...settings } : DEFAULT_SETTINGS,
+      settings: normalizeSettings(settings),
       dismissedUpdateVersion,
     };
   },

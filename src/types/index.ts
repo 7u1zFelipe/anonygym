@@ -144,6 +144,7 @@ export interface AppSettings {
   theme: ThemeMode;
   defaultRestSec: number;
   soundEnabled: boolean;
+  uiSoundsEnabled: boolean;
   hapticsEnabled: boolean;
   notificationsEnabled: boolean;
 }

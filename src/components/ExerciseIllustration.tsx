@@ -1,9 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AccessibilityInfo,
   AppState,
   AppStateStatus,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -21,7 +19,8 @@ import {
   Point,
   sampleExercisePose,
 } from '../services/exerciseAnimations';
-import { radii, spacing, typography } from '../theme/tokens';
+import { borders, radii, spacing, typography } from '../theme/tokens';
+import { MotionPressable } from './MotionPressable';
 
 interface Props {
   illustrationKey: string;
@@ -456,10 +455,9 @@ export const ExerciseIllustration: React.FC<Props> = ({
   paused = false,
   accessibilityLabel,
 }) => {
-  const { themeColors } = useApp();
+  const { themeColors, settings, reduceMotionEnabled: reduceMotion } = useApp();
   const spec = getExerciseAnimation(illustrationKey);
 
-  const [reduceMotion, setReduceMotion] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
   const [screenFocused, setScreenFocused] = useState(true);
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
@@ -474,18 +472,6 @@ export const ExerciseIllustration: React.FC<Props> = ({
       return () => setScreenFocused(false);
     }, [])
   );
-
-  useEffect(() => {
-    let mounted = true;
-    AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
-      if (mounted) setReduceMotion(enabled);
-    });
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => {
-      mounted = false;
-      sub.remove();
-    };
-  }, []);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next: AppStateStatus) => {
@@ -563,35 +549,44 @@ export const ExerciseIllustration: React.FC<Props> = ({
         styles.container,
         {
           minHeight: size,
-          backgroundColor: themeColors.surfaceElevated,
+          backgroundColor:
+            settings.theme === 'dark'
+              ? themeColors.background
+              : themeColors.surfaceElevated,
+          borderColor: themeColors.borderSubtle,
         },
       ]}
     >
       {/* Pause / Play control (WCAG 2.2.2) — sibling to accessible image wrapper */}
       {!reduceMotion && size >= 120 && (
-        <Pressable
-          onPress={() => setUserPaused((p) => !p)}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          style={[
-            styles.pauseBtn,
-            {
-              backgroundColor: themeColors.surface + 'CC',
-              borderColor: themeColors.border + '66',
-            },
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel={
-            userPaused
-              ? 'Reproduzir animação do exercício'
-              : 'Pausar animação do exercício'
-          }
-        >
-          <Ionicons
-            name={userPaused ? 'play' : 'pause'}
-            size={15}
-            color={themeColors.textPrimary}
-          />
-        </Pressable>
+        <View style={styles.pauseWrap}>
+          <MotionPressable
+            preset="iconAction"
+            haptic="selection"
+            borderRadius={radii.pill}
+            onPress={() => setUserPaused((p) => !p)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            contentStyle={[
+              styles.pauseBtn,
+              {
+                backgroundColor: themeColors.surface,
+                borderColor: themeColors.borderSubtle,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={
+              userPaused
+                ? 'Reproduzir animação do exercício'
+                : 'Pausar animação do exercício'
+            }
+          >
+            <Ionicons
+              name={userPaused ? 'play' : 'pause'}
+              size={14}
+              color={themeColors.textPrimary}
+            />
+          </MotionPressable>
+        </View>
       )}
 
       {/* Isolated accessible image wrapper */}
@@ -750,7 +745,8 @@ export const ExerciseIllustration: React.FC<Props> = ({
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    borderRadius: radii.md,
+    borderRadius: radii.lg,
+    borderWidth: borders.thin,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
@@ -762,15 +758,16 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
   },
-  pauseBtn: {
+  pauseWrap: {
     position: 'absolute',
     top: spacing.xs,
     right: spacing.xs,
     zIndex: 10,
+  },
+  pauseBtn: {
     width: 32,
     height: 32,
-    borderRadius: radii.pill,
-    borderWidth: 1,
+    borderWidth: borders.thin,
     alignItems: 'center',
     justifyContent: 'center',
   },

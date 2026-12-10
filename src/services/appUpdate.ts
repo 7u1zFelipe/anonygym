@@ -90,6 +90,56 @@ export function normalizeVersion(raw: string | null | undefined): string {
   return `${parsed.major}.${parsed.minor}.${parsed.patch}`;
 }
 
+export function getApkFileName(version: string | null | undefined): string {
+  const parsed = parseSemVer(version);
+  if (!parsed) return 'anonygym-update.apk';
+  return `anonygym-${parsed.major}.${parsed.minor}.${parsed.patch}.apk`;
+}
+
+export interface DownloadProgressMetrics {
+  ratio: number | null;
+  percent: number | null;
+}
+
+export function calculateDownloadProgress(
+  written: number,
+  expected: number
+): DownloadProgressMetrics {
+  if (
+    !Number.isFinite(expected) ||
+    expected <= 0 ||
+    !Number.isFinite(written)
+  ) {
+    return { ratio: null, percent: null };
+  }
+  const safeWritten = Math.max(0, written);
+  const ratio = Math.min(1, safeWritten / expected);
+  return {
+    ratio,
+    percent: Math.round(ratio * 100),
+  };
+}
+
+export function formatBytesToMB(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    return '0,0 MB';
+  }
+  const mb = bytes / (1024 * 1024);
+  return `${mb.toFixed(1).replace('.', ',')} MB`;
+}
+
+export function formatDownloadProgressText(
+  written: number,
+  expected: number
+): string {
+  const writtenStr = formatBytesToMB(written);
+  const { percent } = calculateDownloadProgress(written, expected);
+  if (percent === null) {
+    return `${writtenStr} baixados`;
+  }
+  return `${writtenStr} de ${formatBytesToMB(expected)} • ${percent}%`;
+}
+
 export function isSafeReleaseUrl(rawUrl: string | null | undefined): boolean {
   if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
   try {

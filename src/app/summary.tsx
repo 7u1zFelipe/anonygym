@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,10 +8,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { IndexedExerciseList } from '../components/IndexedExerciseRow';
+import { MetricStrip } from '../components/MetricStrip';
+import { MotionPressable } from '../components/MotionPressable';
 import { useApp } from '../context/AppContext';
 import { getExerciseById } from '../data/exercises';
 import { formatDurationReadable } from '../services/dateUtils';
-import { radii, spacing, typography } from '../theme/tokens';
+import { borders, radii, spacing, typography } from '../theme/tokens';
 
 const EFFORT_OPTIONS: { value: 'facil' | 'moderado' | 'intenso'; label: string }[] = [
   { value: 'facil', label: 'Fácil' },
@@ -31,17 +33,25 @@ export default function WorkoutSummaryScreen() {
     return Math.max(1, Math.round((finishedAtMs - activeSession.startedAtMs) / 1000));
   }, [activeSession, finishedAtMs]);
 
-  const exerciseSummary = useMemo(() => {
-    if (!activeSession) return [];
-    return activeSession.exercises.map((planned, idx) => {
+  const { exerciseItems, completedSets, totalSets } = useMemo(() => {
+    if (!activeSession) {
+      return { exerciseItems: [], completedSets: 0, totalSets: 0 };
+    }
+    let doneCount = 0;
+    let totalCount = 0;
+    const items = activeSession.exercises.map((planned, idx) => {
       const ex = getExerciseById(planned.exerciseId);
       const done = activeSession.completedSetsByExercise[idx]?.length ?? 0;
+      doneCount += done;
+      totalCount += planned.sets;
       return {
+        key: `${planned.exerciseId}-${idx}`,
         name: ex?.name ?? planned.exerciseId,
-        done,
-        total: planned.sets,
+        prescription: `${done}/${planned.sets} séries`,
+        completed: done > 0,
       };
     });
+    return { exerciseItems: items, completedSets: doneCount, totalSets: totalCount };
   }, [activeSession]);
 
   const handleConfirm = async () => {
@@ -59,9 +69,20 @@ export default function WorkoutSummaryScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: themeColors.background }]}>
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.hero}>
-          <View style={[styles.badgeCircle, { backgroundColor: themeColors.success + '22' }]}>
-            <Ionicons name="trophy" size={44} color={themeColors.success} />
+          <View
+            style={[
+              styles.badgeCircle,
+              {
+                backgroundColor: themeColors.successSoft,
+                borderColor: themeColors.success,
+              },
+            ]}
+          >
+            <Ionicons name="trophy" size={38} color={themeColors.success} />
           </View>
+          <Text style={[typography.kicker, { color: themeColors.success }]}>
+            SESSÃO FINALIZADA
+          </Text>
           <Text
             style={[typography.displaySm, { color: themeColors.textPrimary, textAlign: 'center' }]}
             accessibilityRole="header"
@@ -73,40 +94,42 @@ export default function WorkoutSummaryScreen() {
           </Text>
         </View>
 
-        {/* Duration Card */}
-        <View style={[styles.card, { backgroundColor: themeColors.surface }]}>
-          <View style={styles.statRow}>
-            <Ionicons name="time-outline" size={22} color={themeColors.primary} />
-            <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
-              Duração total: {formatDurationReadable(durationSec)}
-            </Text>
-          </View>
-        </View>
+        <MetricStrip
+          items={[
+            { label: 'DURAÇÃO', value: formatDurationReadable(durationSec), accent: true },
+            { label: 'SÉRIES', value: `${completedSets}/${totalSets}` },
+          ]}
+        />
 
         {/* Exercises List */}
-        <View style={[styles.card, { backgroundColor: themeColors.surface }]}>
-          <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
-            Exercícios realizados
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: themeColors.surface,
+              borderColor: themeColors.borderSubtle,
+            },
+          ]}
+        >
+          <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
+            EXERCÍCIOS REALIZADOS
           </Text>
-          {exerciseSummary.map((item, idx) => (
-            <View key={idx} style={styles.exRow}>
-              <Ionicons
-                name={item.done > 0 ? 'checkmark-circle' : 'ellipse-outline'}
-                size={18}
-                color={item.done > 0 ? themeColors.success : themeColors.textSecondary}
-              />
-              <Text style={[typography.bodyMd, { color: themeColors.textPrimary, flex: 1 }]}>
-                {item.name}
-              </Text>
-              <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
-                {item.done}/{item.total} séries
-              </Text>
-            </View>
-          ))}
+          <IndexedExerciseList items={exerciseItems} />
         </View>
 
         {/* Effort Rating */}
-        <View style={[styles.card, { backgroundColor: themeColors.surface }]}>
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: themeColors.surface,
+              borderColor: themeColors.borderSubtle,
+            },
+          ]}
+        >
+          <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
+            PERCEPÇÃO DE ESFORÇO
+          </Text>
           <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
             Como foi o esforço hoje?
           </Text>
@@ -114,16 +137,23 @@ export default function WorkoutSummaryScreen() {
             {EFFORT_OPTIONS.map((opt) => {
               const active = effort === opt.value;
               return (
-                <Pressable
+                <MotionPressable
                   key={opt.value}
+                  preset="chip"
+                  sound="click"
+                  haptic="selection"
+                  borderRadius={radii.sm}
                   onPress={() => setEffort(opt.value)}
-                  style={[
+                  style={{ flex: 1 }}
+                  contentStyle={[
                     styles.effortChip,
                     {
                       backgroundColor: active
                         ? themeColors.primary
                         : themeColors.surfaceElevated,
-                      borderColor: active ? themeColors.primary : themeColors.border,
+                      borderColor: active
+                        ? themeColors.primary
+                        : themeColors.borderSubtle,
                     },
                   ]}
                   accessibilityRole="button"
@@ -141,29 +171,36 @@ export default function WorkoutSummaryScreen() {
                   >
                     {opt.label}
                   </Text>
-                </Pressable>
+                </MotionPressable>
               );
             })}
           </View>
         </View>
 
-        <Pressable
+        <MotionPressable
+          preset="primaryCta"
+          sound="check"
+          haptic="light"
+          borderRadius={radii.md}
           onPress={handleConfirm}
           disabled={saving}
-          style={[
+          style={styles.confirmBtnWrap}
+          contentStyle={[
             styles.confirmBtn,
-            {
-              backgroundColor: themeColors.primary,
-              opacity: saving ? 0.6 : 1,
-            },
+            { backgroundColor: themeColors.primary },
           ]}
           accessibilityRole="button"
           accessibilityState={{ disabled: saving }}
         >
+          <Ionicons
+            name="checkmark-done"
+            size={20}
+            color={themeColors.primaryContrast}
+          />
           <Text style={[typography.labelLg, { color: themeColors.primaryContrast }]}>
             {saving ? 'SALVANDO...' : 'SALVAR E CONCLUIR'}
           </Text>
-        </Pressable>
+        </MotionPressable>
       </ScrollView>
     </SafeAreaView>
   );
@@ -178,50 +215,44 @@ const styles = StyleSheet.create({
   },
   hero: {
     alignItems: 'center',
-    paddingVertical: spacing.lg,
+    paddingVertical: spacing.md,
     gap: spacing.xs,
   },
   badgeCircle: {
-    width: 84,
-    height: 84,
-    borderRadius: radii.pill,
+    width: 80,
+    height: 80,
+    borderRadius: radii.xl,
+    borderWidth: borders.thin,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.xs,
   },
   card: {
     borderRadius: radii.lg,
+    borderWidth: borders.thin,
     padding: spacing.md,
     gap: spacing.sm,
-  },
-  statRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  exRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingVertical: 4,
   },
   effortRow: {
     flexDirection: 'row',
     gap: spacing.xs,
   },
   effortChip: {
-    flex: 1,
     minHeight: 48,
     borderRadius: radii.sm,
-    borderWidth: 1,
+    borderWidth: borders.thin,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  confirmBtnWrap: {
+    marginTop: spacing.xs,
   },
   confirmBtn: {
     minHeight: 54,
     borderRadius: radii.md,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: spacing.xs,
+    gap: spacing.xs,
   },
 });

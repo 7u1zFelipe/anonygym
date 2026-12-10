@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   BackHandler,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,10 +12,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { ExerciseIllustration } from '../components/ExerciseIllustration';
 import { ExerciseSubstitutionModal } from '../components/ExerciseSubstitutionModal';
+import { MetricStrip } from '../components/MetricStrip';
+import { MotionPressable } from '../components/MotionPressable';
 import { RestTimerSheet } from '../components/RestTimerSheet';
 import { useApp } from '../context/AppContext';
 import { getExerciseById } from '../data/exercises';
-import { radii, spacing, typography } from '../theme/tokens';
+import { borders, radii, spacing, typography } from '../theme/tokens';
 
 export default function WorkoutExecutionScreen() {
   const {
@@ -90,14 +91,19 @@ export default function WorkoutExecutionScreen() {
           <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
             Nenhum treino ativo no momento.
           </Text>
-          <Pressable
+          <MotionPressable
+            preset="primaryCta"
+            sound="click"
             onPress={() => router.replace('/(tabs)')}
-            style={[styles.navPrimaryBtn, { backgroundColor: themeColors.primary }]}
+            contentStyle={[
+              styles.navPrimaryBtn,
+              { backgroundColor: themeColors.primary, paddingHorizontal: spacing.xl },
+            ]}
           >
             <Text style={[typography.labelLg, { color: themeColors.primaryContrast }]}>
               VOLTAR AO INÍCIO
             </Text>
-          </Pressable>
+          </MotionPressable>
         </View>
       </SafeAreaView>
     );
@@ -108,67 +114,117 @@ export default function WorkoutExecutionScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: themeColors.background }]}>
-      {/* Top Bar */}
-      <View style={[styles.topBar, { borderBottomColor: themeColors.border + '33' }]}>
-        <Pressable
+      {/* Clean Top Bar */}
+      <View style={styles.topBar}>
+        <MotionPressable
+          preset="iconAction"
+          borderRadius={radii.md}
           onPress={handleExitAttempt}
-          style={styles.iconBtn}
+          contentStyle={[
+            styles.iconSquircle,
+            {
+              backgroundColor: themeColors.surfaceElevated,
+              borderColor: themeColors.borderSubtle,
+            },
+          ]}
           accessibilityRole="button"
           accessibilityLabel="Sair ou pausar treino"
         >
-          <Ionicons name="close" size={24} color={themeColors.textPrimary} />
-        </Pressable>
+          <Ionicons name="close" size={20} color={themeColors.textPrimary} />
+        </MotionPressable>
 
-        <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={[typography.labelSm, { color: themeColors.primary }]}>
-            Exercício {currentIndex + 1} de {totalExercises}
-          </Text>
+        <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: spacing.xs }}>
           <Text
-            style={[typography.bodyMd, { color: themeColors.textSecondary }]}
+            style={[typography.kicker, { color: themeColors.textMuted }]}
             numberOfLines={1}
           >
             {activeSession.title}
           </Text>
+          <Text style={[typography.metricSm, { color: themeColors.primary }]}>
+            {String(currentIndex + 1).padStart(2, '0')} /{' '}
+            {String(totalExercises).padStart(2, '0')}
+          </Text>
         </View>
 
-        <Pressable
+        <MotionPressable
+          preset="iconAction"
+          sound="click"
+          borderRadius={radii.md}
           onPress={() => setSubModalVisible(true)}
-          style={styles.iconBtn}
+          contentStyle={[
+            styles.iconSquircle,
+            {
+              backgroundColor: themeColors.surfaceElevated,
+              borderColor: themeColors.borderSubtle,
+            },
+          ]}
           accessibilityRole="button"
           accessibilityLabel="Substituir este exercício"
         >
-          <Ionicons name="swap-horizontal" size={22} color={themeColors.primary} />
-        </Pressable>
+          <Ionicons name="swap-horizontal" size={20} color={themeColors.primary} />
+        </MotionPressable>
       </View>
 
-      {/* Session Progress Bar */}
-      <View style={[styles.progressTrack, { backgroundColor: themeColors.surfaceElevated }]}>
-        <View
-          style={[
-            styles.progressFill,
-            {
-              width: `${Math.round(((currentIndex + 1) / totalExercises) * 100)}%`,
-              backgroundColor: themeColors.primary,
-            },
-          ]}
-        />
+      {/* Segmented Session Progress Bar */}
+      <View style={styles.segmentedRow}>
+        {activeSession.exercises.map((ex, idx) => {
+          const doneCount = activeSession.completedSetsByExercise[idx]?.length ?? 0;
+          const isComplete = doneCount >= ex.sets;
+          const isCurrent = idx === currentIndex;
+          return (
+            <View
+              key={`${ex.exerciseId}-${idx}`}
+              style={[
+                styles.segment,
+                {
+                  backgroundColor: isCurrent
+                    ? themeColors.primary
+                    : isComplete
+                    ? themeColors.success
+                    : themeColors.surfaceElevated,
+                },
+              ]}
+            />
+          );
+        })}
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Exercise Card */}
-        <View style={[styles.card, { backgroundColor: themeColors.surface }]}>
-          <Text
-            style={[typography.titleLg, { color: themeColors.textPrimary }]}
-            accessibilityRole="header"
-          >
-            {currentExercise.name}
-          </Text>
-          <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
-            Principal: {currentExercise.primaryMuscle}
-            {currentExercise.secondaryMuscles.length > 0
-              ? ` • Secundários: ${currentExercise.secondaryMuscles.join(', ')}`
-              : ''}
-          </Text>
+        {/* Exercise Stage Card */}
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: themeColors.surface,
+              borderColor: themeColors.borderSubtle,
+            },
+          ]}
+        >
+          <View style={styles.titleBlock}>
+            <Text
+              style={[typography.displaySm, { color: themeColors.textPrimary }]}
+              accessibilityRole="header"
+            >
+              {currentExercise.name}
+            </Text>
+            <View style={styles.muscleTagsRow}>
+              <View
+                style={[
+                  styles.primaryMuscleTag,
+                  { backgroundColor: themeColors.primarySoft },
+                ]}
+              >
+                <Text style={[typography.caption, { color: themeColors.primary, fontWeight: '700' }]}>
+                  {currentExercise.primaryMuscle}
+                </Text>
+              </View>
+              {currentExercise.secondaryMuscles.length > 0 && (
+                <Text style={[typography.caption, { color: themeColors.textSecondary }]}>
+                  + {currentExercise.secondaryMuscles.join(', ')}
+                </Text>
+              )}
+            </View>
+          </View>
 
           <ExerciseIllustration
             illustrationKey={currentExercise.illustrationKey}
@@ -176,43 +232,45 @@ export default function WorkoutExecutionScreen() {
             paused={subModalVisible}
           />
 
-          {/* Target Summary */}
-          <View style={styles.metaRow}>
-            <View style={[styles.metaChip, { backgroundColor: themeColors.surfaceElevated }]}>
-              <Text style={[typography.labelSm, { color: themeColors.textPrimary }]}>
-                {currentPlanned.sets} séries
-              </Text>
-            </View>
-            <View style={[styles.metaChip, { backgroundColor: themeColors.surfaceElevated }]}>
-              <Text style={[typography.labelSm, { color: themeColors.textPrimary }]}>
-                {currentPlanned.isTimeBased
-                  ? `${currentPlanned.durationSec}s por série`
-                  : `${currentPlanned.reps} repetições`}
-              </Text>
-            </View>
-            <View style={[styles.metaChip, { backgroundColor: themeColors.surfaceElevated }]}>
-              <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
-                Descanso: {currentPlanned.restSec}s
-              </Text>
-            </View>
-          </View>
+          {/* 3-Column Metric Strip */}
+          <MetricStrip
+            items={[
+              { label: 'Séries', value: String(currentPlanned.sets) },
+              {
+                label: 'Meta',
+                value: currentPlanned.isTimeBased
+                  ? `${currentPlanned.durationSec} seg`
+                  : `${currentPlanned.reps} reps`,
+                accent: true,
+              },
+              { label: 'Descanso', value: `${currentPlanned.restSec}s` },
+            ]}
+          />
 
           {/* Sets Checklist */}
           <View style={styles.setsList}>
             {Array.from({ length: currentPlanned.sets }, (_, setIdx) => {
               const checked = completedSetsForCurrent.includes(setIdx);
               return (
-                <Pressable
+                <MotionPressable
                   key={setIdx}
+                  preset="setRow"
+                  sound={checked ? 'none' : 'check'}
+                  haptic="light"
+                  borderRadius={radii.md}
                   onPress={() => toggleSetCompleted(currentIndex, setIdx)}
-                  android_ripple={{ color: themeColors.primary + '22' }}
-                  style={[
+                  rippleColor={
+                    checked ? themeColors.primarySoft : themeColors.successSoft
+                  }
+                  contentStyle={[
                     styles.setRow,
                     {
                       backgroundColor: checked
-                        ? themeColors.success + '24'
+                        ? themeColors.successSoft
                         : themeColors.surfaceElevated,
-                      borderColor: checked ? themeColors.success : themeColors.border + '66',
+                      borderColor: checked
+                        ? themeColors.success
+                        : themeColors.borderSubtle,
                     },
                   ]}
                   accessibilityRole="checkbox"
@@ -223,23 +281,46 @@ export default function WorkoutExecutionScreen() {
                       : `${currentPlanned.reps} repetições`
                   }`}
                 >
-                  <Text style={[typography.labelLg, { color: themeColors.textSecondary }]}>
-                    Série {setIdx + 1}
-                  </Text>
+                  <View
+                    style={[
+                      styles.setIndexBadge,
+                      {
+                        backgroundColor: checked
+                          ? themeColors.success
+                          : themeColors.surface,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        typography.metricSm,
+                        {
+                          color: checked
+                            ? themeColors.successContrast
+                            : themeColors.textSecondary,
+                        },
+                      ]}
+                    >
+                      {String(setIdx + 1).padStart(2, '0')}
+                    </Text>
+                  </View>
+
                   <Text
                     style={[
                       typography.bodyLg,
                       {
                         color: themeColors.textPrimary,
                         flex: 1,
+                        fontWeight: '600',
                         fontVariant: ['tabular-nums'],
                       },
                     ]}
                   >
                     {currentPlanned.isTimeBased
-                      ? `${currentPlanned.durationSec} seg`
-                      : `${currentPlanned.reps} reps`}
+                      ? `${currentPlanned.durationSec} segundos`
+                      : `${currentPlanned.reps} repetições`}
                   </Text>
+
                   <View
                     style={[
                       styles.checkboxCircle,
@@ -250,46 +331,66 @@ export default function WorkoutExecutionScreen() {
                     ]}
                   >
                     {checked && (
-                      <Ionicons name="checkmark" size={18} color={themeColors.primaryContrast} />
+                      <Ionicons
+                        name="checkmark"
+                        size={17}
+                        color={themeColors.successContrast}
+                      />
                     )}
                   </View>
-                </Pressable>
+                </MotionPressable>
               );
             })}
           </View>
 
-          {/* Expandable Instructions */}
-          <Pressable
-            onPress={() => setInstructionsOpen((prev) => !prev)}
-            style={styles.instructionsHeader}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: instructionsOpen }}
+          {/* Expandable Execution Steps */}
+          <View
+            style={[
+              styles.instructionsDivider,
+              { borderTopColor: themeColors.borderSubtle },
+            ]}
           >
-            <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
-              Como executar
-            </Text>
-            <Ionicons
-              name={instructionsOpen ? 'chevron-up' : 'chevron-down'}
-              size={20}
-              color={themeColors.textSecondary}
-            />
-          </Pressable>
+            <MotionPressable
+              preset="card"
+              haptic="selection"
+              onPress={() => setInstructionsOpen((prev) => !prev)}
+              contentStyle={styles.instructionsHeader}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: instructionsOpen }}
+            >
+              <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
+                Como executar
+              </Text>
+              <Ionicons
+                name={instructionsOpen ? 'chevron-up' : 'chevron-down'}
+                size={18}
+                color={themeColors.textMuted}
+              />
+            </MotionPressable>
 
-          {instructionsOpen && (
-            <View style={styles.instructionsList}>
-              {currentExercise.instructions.map((step, i) => (
-                <Text
-                  key={i}
-                  style={[typography.bodyMd, { color: themeColors.textSecondary }]}
-                >
-                  {i + 1}. {step}
-                </Text>
-              ))}
-            </View>
-          )}
+            {instructionsOpen && (
+              <View style={styles.instructionsList}>
+                {currentExercise.instructions.map((step, i) => (
+                  <View key={i} style={styles.stepRow}>
+                    <Text style={[typography.metricSm, { color: themeColors.primary, width: 22 }]}>
+                      {String(i + 1).padStart(2, '0')}
+                    </Text>
+                    <Text
+                      style={[
+                        typography.bodyMd,
+                        { color: themeColors.textSecondary, flex: 1 },
+                      ]}
+                    >
+                      {step}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
         </View>
 
-        {/* Rest Timer Widget */}
+        {/* Rest Timer Console */}
         <RestTimerSheet
           exerciseName={currentExercise.name}
           recommendedRestSec={currentPlanned.restSec}
@@ -297,51 +398,85 @@ export default function WorkoutExecutionScreen() {
 
         {/* Navigation Buttons */}
         <View style={styles.navRow}>
-          <Pressable
-            onPress={() => setCurrentExerciseIndex(currentIndex - 1)}
+          <MotionPressable
+            preset="primaryCta"
+            sound="click"
             disabled={currentIndex === 0}
-            style={[
+            onPress={() => setCurrentExerciseIndex(currentIndex - 1)}
+            contentStyle={[
               styles.navSecondaryBtn,
               {
                 backgroundColor: themeColors.surface,
-                borderColor: themeColors.border,
-                opacity: currentIndex === 0 ? 0.4 : 1,
+                borderColor: themeColors.borderSubtle,
               },
             ]}
             accessibilityRole="button"
-            accessibilityState={{ disabled: currentIndex === 0 }}
             accessibilityLabel="Exercício anterior"
           >
             <Ionicons name="arrow-back" size={18} color={themeColors.textPrimary} />
             <Text style={[typography.labelLg, { color: themeColors.textPrimary }]}>
               Anterior
             </Text>
-          </Pressable>
+          </MotionPressable>
 
           {isLastExercise ? (
-            <Pressable
+            <MotionPressable
+              preset="primaryCta"
+              sound="check"
+              style={{ flex: 1 }}
               onPress={() => router.push('/summary')}
-              style={[styles.navPrimaryBtn, { backgroundColor: themeColors.success }]}
+              rippleColor={themeColors.successContrast + '2E'}
+              contentStyle={[
+                styles.navPrimaryBtn,
+                { backgroundColor: themeColors.success },
+              ]}
               accessibilityRole="button"
               accessibilityLabel="Finalizar treino"
             >
-              <Ionicons name="checkmark-done" size={20} color={themeColors.primaryContrast} />
-              <Text style={[typography.labelLg, { color: themeColors.primaryContrast }]}>
-                FINALIZAR TREINO
+              <Ionicons
+                name="checkmark-done"
+                size={20}
+                color={themeColors.successContrast}
+              />
+              <Text
+                style={[
+                  typography.labelLg,
+                  styles.uppercase,
+                  { color: themeColors.successContrast },
+                ]}
+              >
+                Finalizar treino
               </Text>
-            </Pressable>
+            </MotionPressable>
           ) : (
-            <Pressable
+            <MotionPressable
+              preset="primaryCta"
+              sound="click"
+              style={{ flex: 1 }}
               onPress={() => setCurrentExerciseIndex(currentIndex + 1)}
-              style={[styles.navPrimaryBtn, { backgroundColor: themeColors.primary }]}
+              rippleColor={themeColors.primaryContrast + '2E'}
+              contentStyle={[
+                styles.navPrimaryBtn,
+                { backgroundColor: themeColors.primary },
+              ]}
               accessibilityRole="button"
               accessibilityLabel="Próximo exercício"
             >
-              <Text style={[typography.labelLg, { color: themeColors.primaryContrast }]}>
-                PRÓXIMO
+              <Text
+                style={[
+                  typography.labelLg,
+                  styles.uppercase,
+                  { color: themeColors.primaryContrast },
+                ]}
+              >
+                Próximo
               </Text>
-              <Ionicons name="arrow-forward" size={18} color={themeColors.primaryContrast} />
-            </Pressable>
+              <Ionicons
+                name="arrow-forward"
+                size={18}
+                color={themeColors.primaryContrast}
+              />
+            </MotionPressable>
           )}
         </View>
       </ScrollView>
@@ -364,55 +499,73 @@ const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
-    borderBottomWidth: 1,
+    gap: spacing.xs,
   },
-  iconBtn: {
-    minWidth: 48,
-    minHeight: 48,
+  iconSquircle: {
+    width: 44,
+    height: 44,
+    borderWidth: borders.thin,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  progressTrack: {
-    height: 4,
-    width: '100%',
+  segmentedRow: {
+    flexDirection: 'row',
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.xs,
+    gap: 4,
   },
-  progressFill: {
-    height: '100%',
+  segment: {
+    flex: 1,
+    height: 4,
+    borderRadius: radii.pill,
   },
   scrollContent: {
     padding: spacing.md,
     gap: spacing.md,
     paddingBottom: spacing.xxl,
+    maxWidth: 640,
+    width: '100%',
+    alignSelf: 'center',
   },
   card: {
-    borderRadius: radii.lg,
+    borderRadius: radii.xl,
+    borderWidth: borders.thin,
     padding: spacing.md,
-    gap: spacing.sm,
+    gap: spacing.md,
   },
-  metaRow: {
+  titleBlock: {
+    gap: 6,
+  },
+  muscleTagsRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     flexWrap: 'wrap',
     gap: spacing.xs,
   },
-  metaChip: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 6,
-    borderRadius: radii.sm,
+  primaryMuscleTag: {
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 3,
+    borderRadius: radii.xs,
   },
   setsList: {
     gap: spacing.xs,
-    marginTop: spacing.xxs,
   },
   setRow: {
-    minHeight: 52,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    paddingHorizontal: spacing.md,
+    minHeight: 56,
+    borderWidth: borders.thin,
+    paddingHorizontal: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
+  },
+  setIndexBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: radii.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   checkboxCircle: {
     width: 28,
@@ -422,24 +575,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  instructionsDivider: {
+    borderTopWidth: borders.hairline,
+    paddingTop: spacing.xs,
+  },
   instructionsHeader: {
-    minHeight: 48,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: spacing.xs,
   },
   instructionsList: {
-    gap: 6,
+    gap: 8,
+    paddingTop: spacing.xxs,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.xs,
   },
   navRow: {
     flexDirection: 'row',
     gap: spacing.sm,
   },
   navSecondaryBtn: {
-    minHeight: 52,
-    borderRadius: radii.md,
-    borderWidth: 1,
+    minHeight: 54,
+    borderWidth: borders.thin,
     paddingHorizontal: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -447,14 +608,15 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   navPrimaryBtn: {
-    flex: 1,
-    minHeight: 52,
-    borderRadius: radii.md,
+    minHeight: 54,
     paddingHorizontal: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
+  },
+  uppercase: {
+    textTransform: 'uppercase',
   },
   emptyWrap: {
     flex: 1,

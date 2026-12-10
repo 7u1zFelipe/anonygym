@@ -1,7 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   Alert,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +10,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { ChooseWorkoutModal } from '../../components/ChooseWorkoutModal';
+import {
+  ExerciseLedgerItem,
+  IndexedExerciseList,
+} from '../../components/IndexedExerciseRow';
+import { MotionPressable } from '../../components/MotionPressable';
 import { useApp } from '../../context/AppContext';
 import { getExerciseById } from '../../data/exercises';
 import {
@@ -24,12 +28,13 @@ import {
   toLocalDateKey,
 } from '../../services/dateUtils';
 import { buildHistoryMap, getCalendarDayStatus } from '../../services/statsAndCalendar';
-import { elevation, radii, spacing, typography } from '../../theme/tokens';
+import { borders, elevation, radii, spacing, typography } from '../../theme/tokens';
 import { DayPlan } from '../../types';
 
 export default function HomeScreen() {
   const {
     themeColors,
+    settings,
     weeklyPlan,
     history,
     activeSession,
@@ -43,7 +48,7 @@ export default function HomeScreen() {
 
   const now = useMemo(() => new Date(), []);
   const todayKey = toLocalDateKey(now);
-  const dayOfWeek = now.getDay(); // 0 = Sunday
+  const dayOfWeek = now.getDay();
 
   const historyMap = useMemo(() => buildHistoryMap(history), [history]);
   const todayHistory = historyMap[todayKey];
@@ -71,11 +76,16 @@ export default function HomeScreen() {
   const weekDays = useMemo(() => {
     return Array.from({ length: 7 }, (_, idx) => {
       const dateKey = addDaysToDateKey(weekStartKey, idx);
-      const dow = (idx + 1) % 7; // Mon=1..Sat=6, Sun=0
+      const dow = (idx + 1) % 7;
       const status = getCalendarDayStatus(dateKey, todayKey, historyMap, weeklyPlan);
       return { dateKey, dow, status, isToday: dateKey === todayKey };
     });
   }, [weekStartKey, todayKey, historyMap, weeklyPlan]);
+
+  const completedInWeekCount = useMemo(
+    () => weekDays.filter((d) => d.status === 'completed').length,
+    [weekDays]
+  );
 
   const launchWorkout = async (planToStart: DayPlan, forceReplace: boolean) => {
     if (isStartingRef.current) return;
@@ -176,7 +186,6 @@ export default function HomeScreen() {
     launchWorkout(planForActive, true);
   };
 
-  // Source of truth for Today's Card display
   const displayedTitle = hasActiveToday
     ? activeSession.title
     : isCompletedToday
@@ -203,19 +212,49 @@ export default function HomeScreen() {
 
   const isDifferentDayWorkout = displayedOriginDow !== dayOfWeek;
 
+  const ledgerItems: ExerciseLedgerItem[] = useMemo(() => {
+    const source = hasActiveToday
+      ? activeSession.exercises
+      : todayPlan?.exercises ?? [];
+    return source.map((item, idx) => {
+      const ex = getExerciseById(item.exerciseId);
+      const doneSets = hasActiveToday
+        ? activeSession.completedSetsByExercise[idx]?.length ?? 0
+        : 0;
+      return {
+        key: `${item.exerciseId}-${idx}`,
+        name: ex?.name ?? item.exerciseId,
+        prescription: item.isTimeBased
+          ? `${item.sets}×${item.durationSec}s`
+          : `${item.sets}×${item.reps}`,
+        completed: hasActiveToday && doneSets >= item.sets,
+      };
+    });
+  }, [hasActiveToday, activeSession, todayPlan]);
+
+  const cardElevation = settings.theme === 'light' ? elevation.sm : elevation.none;
+  const heroAccentColor = isCompletedToday
+    ? themeColors.success
+    : hasActiveToday
+    ? themeColors.warning
+    : themeColors.primary;
+
   return (
     <SafeAreaView
       edges={['top']}
       style={[styles.safe, { backgroundColor: themeColors.background }]}
     >
       <ScrollView contentContainerStyle={styles.container}>
-        {/* Header / Greeting */}
+        {/* Editorial Greeting Header */}
         <View style={styles.greetingBlock}>
-          <Text style={[typography.labelSm, { color: themeColors.primary }]}>
-            {formatReadableDatePT(now).toUpperCase()}
-          </Text>
+          <View style={styles.kickerRow}>
+            <View style={[styles.kickerDash, { backgroundColor: themeColors.primary }]} />
+            <Text style={[typography.kicker, { color: themeColors.primary }]}>
+              {formatReadableDatePT(now)}
+            </Text>
+          </View>
           <Text
-            style={[typography.titleLg, { color: themeColors.textPrimary }]}
+            style={[typography.displaySm, { color: themeColors.textPrimary }]}
             accessibilityRole="header"
           >
             {greeting.title}
@@ -227,13 +266,16 @@ export default function HomeScreen() {
 
         {/* Non-blocking notification permission banner */}
         {!notificationGranted && (
-          <Pressable
+          <MotionPressable
+            preset="card"
+            haptic="selection"
+            borderRadius={radii.md}
             onPress={requestNotifications}
-            style={[
+            contentStyle={[
               styles.banner,
               {
-                backgroundColor: themeColors.warning + '1A',
-                borderColor: themeColors.warning + '66',
+                backgroundColor: themeColors.warningSoft,
+                borderColor: themeColors.warning,
               },
             ]}
             accessibilityRole="button"
@@ -244,319 +286,417 @@ export default function HomeScreen() {
               Ative as notificações para receber o alerta do cronômetro com a tela bloqueada.
             </Text>
             <Text style={[typography.labelSm, { color: themeColors.warning }]}>Ativar</Text>
-          </Pressable>
+          </MotionPressable>
         )}
 
-        {/* Today's Workout Card or Rest Day Card */}
+        {/* Today's Hero Card or Rest Day Card */}
         {isRestDay && !hasActiveToday && !isCompletedToday ? (
           <View
             style={[
               styles.heroCard,
-              elevation.sm,
+              cardElevation,
               {
                 backgroundColor: themeColors.surface,
-                borderColor: themeColors.restDay + '55',
+                borderColor: themeColors.borderSubtle,
               },
             ]}
           >
-            <View style={styles.cardHeaderRow}>
-              <View style={[styles.pill, { backgroundColor: themeColors.surfaceElevated }]}>
-                <Ionicons name="bed-outline" size={14} color={themeColors.restDay} />
-                <Text style={[typography.labelSm, { color: themeColors.restDay }]}>
-                  DESCANSO PROGRAMADO
-                </Text>
+            <View style={[styles.heroAccentBar, { backgroundColor: themeColors.restDay }]} />
+            <View style={styles.heroBody}>
+              <View style={styles.cardHeaderRow}>
+                <View style={[styles.pill, { backgroundColor: themeColors.restDaySoft }]}>
+                  <Ionicons name="bed-outline" size={14} color={themeColors.restDay} />
+                  <Text style={[typography.kicker, { color: themeColors.restDay }]}>
+                    Descanso programado
+                  </Text>
+                </View>
               </View>
-            </View>
 
-            <Text style={[typography.titleLg, { color: themeColors.textPrimary }]}>
-              Recuperação Muscular
-            </Text>
-            <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
-              O domingo é reservado para o seu corpo se recuperar e ganhar força para a próxima
-              semana.
-            </Text>
+              <Text style={[typography.titleLg, { color: themeColors.textPrimary }]}>
+                Recuperação Muscular
+              </Text>
+              <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
+                O domingo é reservado para o seu corpo se recuperar e ganhar força para a próxima
+                semana.
+              </Text>
 
-            <View style={styles.restActions}>
-              <Pressable
-                onPress={() => router.push('/(tabs)/calendar')}
-                style={[
-                  styles.secondaryBtn,
-                  {
-                    backgroundColor: themeColors.surfaceElevated,
-                    borderColor: themeColors.border,
-                  },
-                ]}
-                accessibilityRole="button"
-              >
-                <Text style={[typography.labelSm, { color: themeColors.textPrimary }]}>
-                  Ver histórico da semana
-                </Text>
-              </Pressable>
+              <View style={styles.restActions}>
+                <MotionPressable
+                  preset="primaryCta"
+                  sound="click"
+                  onPress={() => router.push('/(tabs)/calendar')}
+                  contentStyle={[
+                    styles.secondaryBtn,
+                    {
+                      backgroundColor: themeColors.surfaceElevated,
+                      borderColor: themeColors.borderSubtle,
+                    },
+                  ]}
+                  accessibilityRole="button"
+                >
+                  <Text style={[typography.labelSm, { color: themeColors.textPrimary }]}>
+                    Ver histórico da semana
+                  </Text>
+                </MotionPressable>
 
-              <Pressable
-                onPress={() => setChooseModalVisible(true)}
-                style={styles.ghostBtn}
-                accessibilityRole="button"
-                accessibilityLabel="Escolher outro treino da semana para fazer hoje"
-              >
-                <Text style={[typography.labelSm, { color: themeColors.primary }]}>
-                  Escolher outro treino mesmo assim
-                </Text>
-              </Pressable>
+                <MotionPressable
+                  preset="chip"
+                  sound="click"
+                  onPress={() => setChooseModalVisible(true)}
+                  contentStyle={styles.ghostBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Escolher outro treino da semana para fazer hoje"
+                >
+                  <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                    Escolher outro treino mesmo assim
+                  </Text>
+                </MotionPressable>
+              </View>
             </View>
           </View>
         ) : todayPlan || hasActiveToday || isCompletedToday ? (
           <View
             style={[
               styles.heroCard,
-              elevation.sm,
+              cardElevation,
               {
-                backgroundColor: themeColors.surface,
+                backgroundColor: isCompletedToday
+                  ? themeColors.surface
+                  : themeColors.surfaceAccent,
                 borderColor: isCompletedToday
-                  ? themeColors.success + '66'
-                  : themeColors.border + '40',
+                  ? themeColors.success
+                  : themeColors.borderSubtle,
               },
             ]}
           >
-            <View style={styles.cardHeaderRow}>
-              <View
-                style={[
-                  styles.pill,
-                  {
-                    backgroundColor: isCompletedToday
-                      ? themeColors.success + '22'
+            <View style={[styles.heroAccentBar, { backgroundColor: heroAccentColor }]} />
+            <View style={styles.heroBody}>
+              <View style={styles.cardHeaderRow}>
+                <View
+                  style={[
+                    styles.pill,
+                    {
+                      backgroundColor: isCompletedToday
+                        ? themeColors.successSoft
+                        : hasActiveToday
+                        ? themeColors.warningSoft
+                        : themeColors.primarySoft,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[styles.pillDot, { backgroundColor: heroAccentColor }]}
+                  />
+                  <Text style={[typography.kicker, { color: heroAccentColor }]}>
+                    {isCompletedToday
+                      ? 'Concluído hoje'
                       : hasActiveToday
-                      ? themeColors.warning + '22'
+                      ? `Em andamento · ${activeDoneSets}/${activeTotalSets}`
+                      : 'Treino de hoje'}
+                  </Text>
+                </View>
+
+                <Text style={[typography.metricSm, { color: themeColors.textSecondary }]}>
+                  {displayedExercisesCount} EX
+                  {!isCompletedToday && todayPlan && !hasActiveToday
+                    ? ` · ~${todayPlan.estimatedMinutes} MIN`
+                    : ''}
+                </Text>
+              </View>
+
+              {isDifferentDayWorkout && (
+                <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                  Treino de {getWeekdayNamePT(displayedOriginDow)} · fazendo hoje
+                </Text>
+              )}
+
+              <Text style={[typography.titleLg, { color: themeColors.textPrimary }]}>
+                {displayedTitle}
+              </Text>
+
+              {/* Muscle group chips */}
+              <View style={styles.muscleRow}>
+                {displayedMuscles.map((muscle) => (
+                  <View
+                    key={muscle}
+                    style={[
+                      styles.muscleChip,
+                      {
+                        backgroundColor: themeColors.surface,
+                        borderColor: themeColors.borderSubtle,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        typography.caption,
+                        { color: themeColors.textPrimary, fontWeight: '700' },
+                      ]}
+                    >
+                      {muscle}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+
+              {/* Full numbered exercise list (01, 02, 03...) */}
+              {!isCompletedToday && <IndexedExerciseList items={ledgerItems} />}
+
+              {isCompletedToday ? (
+                <View style={styles.completedFooter}>
+                  <View style={styles.completedRow}>
+                    <Ionicons name="checkmark-circle" size={20} color={themeColors.success} />
+                    <Text
+                      style={[
+                        typography.bodyMd,
+                        { color: themeColors.success, fontWeight: '600' },
+                      ]}
+                    >
+                      Duração registrada: {formatDurationReadable(todayHistory.durationSec)}
+                    </Text>
+                  </View>
+                  <View style={styles.iconActionsRow}>
+                    <MotionPressable
+                      preset="primaryCta"
+                      sound="click"
+                      style={{ flex: 1 }}
+                      onPress={() => router.push('/(tabs)/calendar')}
+                      contentStyle={[
+                        styles.secondaryBtn,
+                        {
+                          backgroundColor: themeColors.surfaceElevated,
+                          borderColor: themeColors.borderSubtle,
+                        },
+                      ]}
+                      accessibilityRole="button"
+                    >
+                      <Text style={[typography.labelLg, { color: themeColors.textPrimary }]}>
+                        VER NO CALENDÁRIO
+                      </Text>
+                    </MotionPressable>
+                    <MotionPressable
+                      preset="iconAction"
+                      sound="click"
+                      onPress={() => setChooseModalVisible(true)}
+                      contentStyle={[
+                        styles.iconActionBtn,
+                        {
+                          backgroundColor: themeColors.surfaceElevated,
+                          borderColor: themeColors.borderSubtle,
+                        },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Escolher outro treino da semana"
+                    >
+                      <Ionicons name="swap-horizontal" size={22} color={themeColors.primary} />
+                    </MotionPressable>
+                  </View>
+                </View>
+              ) : (
+                /* Icon-only action cluster requested by user (Play, Swap, Reset) */
+                <View style={styles.iconActionsRow}>
+                  <MotionPressable
+                    preset="primaryCta"
+                    sound="click"
+                    style={{ flex: 1 }}
+                    onPress={handleStartToday}
+                    rippleColor={themeColors.primaryContrast + '2E'}
+                    contentStyle={[
+                      styles.iconPrimaryBtn,
+                      { backgroundColor: themeColors.primary },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      hasActiveToday
+                        ? `Continuar treino, ${activeDoneSets} de ${activeTotalSets} séries concluídas`
+                        : 'Iniciar treino de hoje'
+                    }
+                  >
+                    <Ionicons name="play" size={24} color={themeColors.primaryContrast} />
+                  </MotionPressable>
+
+                  <MotionPressable
+                    preset="iconAction"
+                    sound="click"
+                    onPress={() => setChooseModalVisible(true)}
+                    contentStyle={[
+                      styles.iconActionBtn,
+                      {
+                        backgroundColor: themeColors.surface,
+                        borderColor: themeColors.borderSubtle,
+                      },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Escolher outro treino da semana para fazer hoje"
+                  >
+                    <Ionicons name="swap-horizontal" size={22} color={themeColors.primary} />
+                  </MotionPressable>
+
+                  {hasActiveToday && (
+                    <MotionPressable
+                      preset="iconAction"
+                      sound="click"
+                      onPress={handleResetActiveWorkout}
+                      rippleColor={themeColors.dangerSoft}
+                      contentStyle={[
+                        styles.iconActionBtn,
+                        {
+                          backgroundColor: themeColors.dangerSoft,
+                          borderColor: themeColors.danger,
+                        },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Recomeçar treino do início"
+                    >
+                      <Ionicons name="refresh" size={22} color={themeColors.danger} />
+                    </MotionPressable>
+                  )}
+                </View>
+              )}
+            </View>
+          </View>
+        ) : null}
+
+        {/* Tactile Weekly Overview Strip (Seg–Dom) */}
+        <View
+          style={[
+            styles.sectionCard,
+            cardElevation,
+            {
+              backgroundColor: themeColors.surface,
+              borderColor: themeColors.borderSubtle,
+            },
+          ]}
+        >
+          <View style={styles.weekHeader}>
+            <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
+              Sua semana
+            </Text>
+            <Text style={[typography.metricSm, { color: themeColors.primary }]}>
+              {completedInWeekCount}/6
+            </Text>
+          </View>
+
+          <View style={styles.weekStrip}>
+            {weekDays.map((item) => (
+              <View
+                key={item.dateKey}
+                style={[
+                  styles.weekDayCell,
+                  {
+                    backgroundColor: item.isToday
+                      ? themeColors.surfaceAccent
                       : themeColors.surfaceElevated,
+                    borderColor: item.isToday ? themeColors.primary : 'transparent',
                   },
                 ]}
               >
                 <Text
                   style={[
-                    typography.labelSm,
+                    typography.caption,
                     {
-                      color: isCompletedToday
-                        ? themeColors.success
-                        : hasActiveToday
-                        ? themeColors.warning
+                      color: item.isToday
+                        ? themeColors.primary
                         : themeColors.textSecondary,
+                      fontWeight: item.isToday ? '800' : '600',
                     },
                   ]}
                 >
-                  {isCompletedToday
-                    ? 'CONCLUÍDO HOJE'
-                    : hasActiveToday
-                    ? 'EM ANDAMENTO'
-                    : 'TREINO DE HOJE'}
+                  {getWeekdayShortPT(item.dow)}
                 </Text>
-              </View>
 
-              <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
-                {displayedExercisesCount} exercícios
-                {!isCompletedToday && todayPlan && !hasActiveToday
-                  ? ` • ~${todayPlan.estimatedMinutes} min`
-                  : ''}
-              </Text>
-            </View>
-
-            {isDifferentDayWorkout && (
-              <Text style={[typography.labelSm, { color: themeColors.primary }]}>
-                Treino de {getWeekdayNamePT(displayedOriginDow)} • fazendo hoje
-              </Text>
-            )}
-
-            <Text style={[typography.titleLg, { color: themeColors.textPrimary }]}>
-              {displayedTitle}
-            </Text>
-
-            {/* Muscle group chips */}
-            <View style={styles.muscleRow}>
-              {displayedMuscles.map((muscle) => (
-                <View
-                  key={muscle}
-                  style={[
-                    styles.muscleChip,
-                    { backgroundColor: themeColors.surfaceElevated },
-                  ]}
-                >
-                  <Text style={[typography.labelSm, { color: themeColors.textPrimary }]}>
-                    {muscle}
-                  </Text>
-                </View>
-              ))}
-            </View>
-
-            {/* Full list of today's exercises */}
-            {!isCompletedToday && (
-              <View style={styles.previewList}>
-                {(hasActiveToday ? activeSession.exercises : todayPlan?.exercises ?? []).map(
-                  (item, idx) => {
-                    const ex = getExerciseById(item.exerciseId);
-                    return (
-                      <Text
-                        key={`${item.exerciseId}-${idx}`}
-                        style={[typography.bodyMd, { color: themeColors.textSecondary }]}
-                        numberOfLines={1}
-                      >
-                        • {ex?.name ?? item.exerciseId} ({item.sets}x{' '}
-                        {item.isTimeBased ? `${item.durationSec}s` : `${item.reps}`})
-                      </Text>
-                    );
-                  }
-                )}
-              </View>
-            )}
-
-            {isCompletedToday ? (
-              <View style={styles.completedFooter}>
-                <View style={styles.completedRow}>
-                  <Ionicons name="checkmark-circle" size={20} color={themeColors.success} />
-                  <Text style={[typography.bodyMd, { color: themeColors.success }]}>
-                    Duração registrada: {formatDurationReadable(todayHistory.durationSec)}
-                  </Text>
-                </View>
-                <Pressable
-                  onPress={() => router.push('/(tabs)/calendar')}
-                  style={[
-                    styles.secondaryBtn,
-                    {
-                      backgroundColor: themeColors.surfaceElevated,
-                      borderColor: themeColors.border,
-                    },
-                  ]}
-                  accessibilityRole="button"
-                >
-                  <Text style={[typography.labelLg, { color: themeColors.textPrimary }]}>
-                    VER NO CALENDÁRIO
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => setChooseModalVisible(true)}
-                  style={styles.ghostBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel="Escolher outro treino da semana"
-                >
-                  <Ionicons name="swap-horizontal" size={22} color={themeColors.primary} />
-                </Pressable>
-              </View>
-            ) : (
-              <View style={styles.iconActionsRow}>
-                <Pressable
-                  onPress={handleStartToday}
-                  android_ripple={{ color: themeColors.primaryContrast + '29' }}
-                  style={({ pressed }) => [
-                    styles.iconPrimaryBtn,
-                    elevation.md,
-                    {
-                      backgroundColor: themeColors.primary,
-                      opacity: pressed ? 0.92 : 1,
-                    },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    hasActiveToday
-                      ? `Continuar treino, ${activeDoneSets} de ${activeTotalSets} séries concluídas`
-                      : 'Iniciar treino de hoje'
-                  }
-                >
-                  <Ionicons name="play" size={24} color={themeColors.primaryContrast} />
-                </Pressable>
-
-                <Pressable
-                  onPress={() => setChooseModalVisible(true)}
-                  android_ripple={{ color: themeColors.primary + '1F' }}
-                  style={({ pressed }) => [
-                    styles.iconActionBtn,
-                    {
-                      backgroundColor: themeColors.surfaceElevated,
-                      borderColor: themeColors.border,
-                      opacity: pressed ? 0.85 : 1,
-                    },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Escolher outro treino da semana para fazer hoje"
-                >
-                  <Ionicons name="swap-horizontal" size={22} color={themeColors.primary} />
-                </Pressable>
-
-                {hasActiveToday && (
-                  <Pressable
-                    onPress={handleResetActiveWorkout}
-                    android_ripple={{ color: themeColors.danger + '22' }}
-                    style={({ pressed }) => [
-                      styles.iconActionBtn,
-                      {
-                        backgroundColor: themeColors.surfaceElevated,
-                        borderColor: themeColors.border,
-                        opacity: pressed ? 0.85 : 1,
-                      },
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityLabel="Recomeçar treino do início"
-                  >
-                    <Ionicons name="refresh" size={22} color={themeColors.danger} />
-                  </Pressable>
-                )}
-              </View>
-            )}
-          </View>
-        ) : null}
-
-        {/* Weekly Overview Strip (Seg–Dom) */}
-        <View style={[styles.sectionCard, { backgroundColor: themeColors.surface }]}>
-          <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
-            Sua semana
-          </Text>
-          <View style={styles.weekStrip}>
-            {weekDays.map((item) => {
-              const dotColor =
-                item.status === 'completed'
-                  ? themeColors.success
-                  : item.status === 'rest'
-                  ? themeColors.restDay
-                  : item.status === 'missed'
-                  ? themeColors.danger
-                  : themeColors.border + '55';
-
-              return (
-                <View
-                  key={item.dateKey}
-                  style={[
-                    styles.weekDayCell,
-                    {
-                      backgroundColor: item.isToday
-                        ? themeColors.primary + '22'
-                        : themeColors.surfaceElevated,
-                      borderColor: item.isToday ? themeColors.primary : 'transparent',
-                    },
-                  ]}
-                >
-                  <Text
+                {item.status === 'completed' ? (
+                  <View
                     style={[
-                      typography.caption,
+                      styles.weekStatusCircle,
+                      { backgroundColor: themeColors.success },
+                    ]}
+                  >
+                    <Ionicons
+                      name="checkmark"
+                      size={13}
+                      color={themeColors.successContrast}
+                    />
+                  </View>
+                ) : item.isToday ? (
+                  <View
+                    style={[
+                      styles.weekStatusCircle,
                       {
-                        color: item.isToday ? themeColors.primary : themeColors.textSecondary,
+                        borderWidth: 2,
+                        borderColor: themeColors.primary,
                       },
                     ]}
                   >
-                    {getWeekdayShortPT(item.dow)}
-                  </Text>
-                  <View style={[styles.statusDot, { backgroundColor: dotColor }]} />
-                </View>
-              );
-            })}
+                    <View
+                      style={[
+                        styles.todayCoreDot,
+                        { backgroundColor: themeColors.primary },
+                      ]}
+                    />
+                  </View>
+                ) : item.status === 'missed' ? (
+                  <View
+                    style={[
+                      styles.weekStatusCircle,
+                      { backgroundColor: themeColors.dangerSoft },
+                    ]}
+                  >
+                    <Ionicons name="close" size={12} color={themeColors.danger} />
+                  </View>
+                ) : item.status === 'rest' ? (
+                  <View
+                    style={[
+                      styles.weekStatusCircle,
+                      { backgroundColor: themeColors.restDaySoft },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.restDash,
+                        { backgroundColor: themeColors.restDay },
+                      ]}
+                    />
+                  </View>
+                ) : (
+                  <View
+                    style={[
+                      styles.weekStatusCircle,
+                      {
+                        borderWidth: 1.5,
+                        borderColor: themeColors.borderSubtle,
+                      },
+                    ]}
+                  />
+                )}
+              </View>
+            ))}
           </View>
         </View>
 
         {/* Quick Shortcut to Library */}
-        <Pressable
+        <MotionPressable
+          preset="card"
+          sound="click"
+          borderRadius={radii.lg}
           onPress={() => router.push('/library')}
-          android_ripple={{ color: themeColors.primary + '1F' }}
-          style={[styles.shortcutCard, { backgroundColor: themeColors.surface }]}
+          contentStyle={[
+            styles.shortcutCard,
+            cardElevation,
+            {
+              backgroundColor: themeColors.surface,
+              borderColor: themeColors.borderSubtle,
+            },
+          ]}
           accessibilityRole="button"
           accessibilityLabel="Abrir biblioteca de exercícios"
         >
-          <View style={[styles.iconCircle, { backgroundColor: themeColors.primary + '22' }]}>
+          <View
+            style={[
+              styles.squircleIcon,
+              { backgroundColor: themeColors.primarySoft },
+            ]}
+          >
             <Ionicons name="book-outline" size={22} color={themeColors.primary} />
           </View>
           <View style={{ flex: 1 }}>
@@ -564,11 +704,11 @@ export default function HomeScreen() {
               Biblioteca de Exercícios
             </Text>
             <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
-              Consulte execução, músculos e alternativas sem equipamentos
+              Animações, execução e alternativas sem equipamentos
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={themeColors.textSecondary} />
-        </Pressable>
+          <Ionicons name="chevron-forward" size={20} color={themeColors.textMuted} />
+        </MotionPressable>
       </ScrollView>
 
       <ChooseWorkoutModal
@@ -586,13 +726,26 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.md,
     paddingBottom: spacing.xxl,
+    maxWidth: 640,
+    width: '100%',
+    alignSelf: 'center',
   },
   greetingBlock: {
     gap: 4,
   },
+  kickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginBottom: 2,
+  },
+  kickerDash: {
+    width: 14,
+    height: 3,
+    borderRadius: radii.pill,
+  },
   banner: {
-    borderRadius: radii.md,
-    borderWidth: 1,
+    borderWidth: borders.thin,
     padding: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
@@ -600,8 +753,15 @@ const styles = StyleSheet.create({
     minHeight: 52,
   },
   heroCard: {
-    borderRadius: radii.lg,
-    borderWidth: 1,
+    borderRadius: radii.xl,
+    borderWidth: borders.thin,
+    overflow: 'hidden',
+  },
+  heroAccentBar: {
+    height: borders.accentBar,
+    width: '100%',
+  },
+  heroBody: {
     padding: spacing.lg,
     gap: spacing.md,
   },
@@ -617,7 +777,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 6,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+  },
+  pillDot: {
+    width: 6,
+    height: 6,
     borderRadius: radii.pill,
   },
   muscleRow: {
@@ -627,11 +792,9 @@ const styles = StyleSheet.create({
   },
   muscleChip: {
     paddingHorizontal: spacing.sm,
-    paddingVertical: 6,
-    borderRadius: radii.sm,
-  },
-  previewList: {
-    gap: 6,
+    paddingVertical: 5,
+    borderRadius: radii.xs,
+    borderWidth: borders.thin,
   },
   iconActionsRow: {
     flexDirection: 'row',
@@ -639,20 +802,16 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   iconPrimaryBtn: {
-    flex: 1,
     minHeight: 54,
-    borderRadius: radii.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconActionBtn: {
-    minWidth: 56,
-    minHeight: 54,
-    borderRadius: radii.md,
-    borderWidth: 1,
+    width: 54,
+    height: 54,
+    borderWidth: borders.thin,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.md,
   },
   completedFooter: {
     gap: spacing.sm,
@@ -663,9 +822,8 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   secondaryBtn: {
-    minHeight: 48,
-    borderRadius: radii.md,
-    borderWidth: 1,
+    minHeight: 52,
+    borderWidth: borders.thin,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
@@ -680,39 +838,57 @@ const styles = StyleSheet.create({
   },
   sectionCard: {
     borderRadius: radii.lg,
+    borderWidth: borders.thin,
     padding: spacing.md,
     gap: spacing.sm,
   },
+  weekHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   weekStrip: {
     flexDirection: 'row',
-    gap: spacing.xxs,
+    gap: 5,
   },
   weekDayCell: {
     flex: 1,
-    minHeight: 52,
-    borderRadius: radii.sm,
-    borderWidth: 1.5,
+    minHeight: 64,
+    borderRadius: radii.md,
+    borderWidth: borders.focus,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   },
-  statusDot: {
-    width: 10,
-    height: 10,
+  weekStatusCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  todayCoreDot: {
+    width: 6,
+    height: 6,
+    borderRadius: radii.pill,
+  },
+  restDash: {
+    width: 8,
+    height: 2,
     borderRadius: radii.pill,
   },
   shortcutCard: {
-    borderRadius: radii.lg,
+    borderWidth: borders.thin,
     padding: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: 72,
+    minHeight: 74,
   },
-  iconCircle: {
+  squircleIcon: {
     width: 44,
     height: 44,
-    borderRadius: radii.pill,
+    borderRadius: radii.md,
     alignItems: 'center',
     justifyContent: 'center',
   },

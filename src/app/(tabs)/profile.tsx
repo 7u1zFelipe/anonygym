@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   Linking,
-  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
@@ -13,15 +12,17 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { MetricStrip } from '../../components/MetricStrip';
+import { MotionPressable } from '../../components/MotionPressable';
 import { useApp } from '../../context/AppContext';
-import { radii, spacing, typography } from '../../theme/tokens';
+import { borders, elevation, radii, spacing, typography } from '../../theme/tokens';
 
 const REST_PRESETS = [30, 45, 60, 90, 120];
 
 const GOAL_LABELS: Record<string, string> = {
   ganhar_massa: 'Ganhar massa muscular',
   emagrecer: 'Emagrecer',
-  condicionamento: 'Melhorar condicionamento',
+  condicionamento: 'Condicionamento físico',
   manter_forma: 'Manter a forma',
 };
 
@@ -128,290 +129,538 @@ export default function ProfileScreen() {
     );
   };
 
+  const cardElevation = settings.theme === 'light' ? elevation.sm : elevation.none;
+  const switchTrack = { false: themeColors.border, true: themeColors.primary };
+
   return (
     <SafeAreaView
       edges={['top']}
       style={[styles.safe, { backgroundColor: themeColors.background }]}
     >
       <ScrollView contentContainerStyle={styles.container}>
-        <Text
-          style={[typography.titleLg, { color: themeColors.textPrimary }]}
-          accessibilityRole="header"
-        >
-          Perfil e Configurações
-        </Text>
+        <View style={styles.headerBlock}>
+          <Text style={[typography.kicker, { color: themeColors.primary }]}>
+            Atleta & Ajustes
+          </Text>
+          <Text
+            style={[typography.displaySm, { color: themeColors.textPrimary }]}
+            accessibilityRole="header"
+          >
+            Perfil
+          </Text>
+        </View>
 
-        {/* User Profile Summary */}
+        {/* 1. Athlete Profile Card */}
         {profile && (
-          <View style={[styles.card, { backgroundColor: themeColors.surface }]}>
-            <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
-              Seu Plano Atual
-            </Text>
-            <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
-              Objetivo: {GOAL_LABELS[profile.goal] ?? profile.goal}
-            </Text>
-            <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
-              Nível: {LEVEL_LABELS[profile.level] ?? profile.level} • {profile.timePerWorkoutMin} min/treino
-            </Text>
-            <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
-              {profile.age} anos • {profile.weightKg} kg • {profile.heightCm} cm
-            </Text>
-            <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
-              Equipamentos: {profile.equipments.join(', ')}
-            </Text>
+          <View
+            style={[
+              styles.card,
+              cardElevation,
+              {
+                backgroundColor: themeColors.surface,
+                borderColor: themeColors.borderSubtle,
+              },
+            ]}
+          >
+            <View style={styles.rowBetween}>
+              <View
+                style={[
+                  styles.goalBadge,
+                  { backgroundColor: themeColors.primarySoft },
+                ]}
+              >
+                <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                  {GOAL_LABELS[profile.goal] ?? profile.goal}
+                </Text>
+              </View>
+              <Text style={[typography.metricSm, { color: themeColors.textSecondary }]}>
+                {LEVEL_LABELS[profile.level] ?? profile.level} · {profile.timePerWorkoutMin}m
+              </Text>
+            </View>
+
+            <MetricStrip
+              items={[
+                { label: 'Idade', value: `${profile.age}` },
+                { label: 'Peso', value: `${profile.weightKg} kg`, accent: true },
+                { label: 'Altura', value: `${profile.heightCm} cm` },
+              ]}
+            />
+
+            <View style={styles.chipWrap}>
+              {profile.equipments.map((eq) => (
+                <View
+                  key={eq}
+                  style={[
+                    styles.equipChip,
+                    {
+                      backgroundColor: themeColors.surfaceElevated,
+                      borderColor: themeColors.borderSubtle,
+                    },
+                  ]}
+                >
+                  <Text style={[typography.caption, { color: themeColors.textSecondary }]}>
+                    {eq}
+                  </Text>
+                </View>
+              ))}
+            </View>
 
             <View style={styles.btnStack}>
-              <Pressable
+              <MotionPressable
+                preset="primaryCta"
+                sound="click"
                 onPress={() => router.push('/edit-profile')}
-                style={[styles.primaryBtn, { backgroundColor: themeColors.primary }]}
+                rippleColor={themeColors.primaryContrast + '2E'}
+                contentStyle={[
+                  styles.primaryBtn,
+                  { backgroundColor: themeColors.primary },
+                ]}
                 accessibilityRole="button"
               >
-                <Text style={[typography.labelLg, { color: themeColors.primaryContrast }]}>
-                  EDITAR PERFIL E PREFERÊNCIAS
+                <Text
+                  style={[
+                    typography.labelLg,
+                    styles.uppercase,
+                    { color: themeColors.primaryContrast },
+                  ]}
+                >
+                  Editar perfil e preferências
                 </Text>
-              </Pressable>
+              </MotionPressable>
 
-              <Pressable
+              <MotionPressable
+                preset="primaryCta"
+                sound="click"
                 onPress={handleRegenerateWeek}
-                style={[
+                contentStyle={[
                   styles.secondaryBtn,
                   {
                     backgroundColor: themeColors.surfaceElevated,
-                    borderColor: themeColors.border,
+                    borderColor: themeColors.borderSubtle,
                   },
                 ]}
                 accessibilityRole="button"
               >
                 <Ionicons name="refresh" size={18} color={themeColors.textPrimary} />
-                <Text style={[typography.labelLg, { color: themeColors.textPrimary }]}>
-                  REGENERAR SEMANA
+                <Text
+                  style={[
+                    typography.labelLg,
+                    styles.uppercase,
+                    { color: themeColors.textPrimary },
+                  ]}
+                >
+                  Regenerar semana
                 </Text>
-              </Pressable>
+              </MotionPressable>
             </View>
           </View>
         )}
 
-        {/* Default Rest Duration */}
-        <View style={[styles.card, { backgroundColor: themeColors.surface }]}>
-          <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
-            Tempo padrão de descanso
+        {/* 2. TREINO Group */}
+        <View style={styles.groupBlock}>
+          <Text style={[typography.kicker, styles.sectionKicker, { color: themeColors.textMuted }]}>
+            Treino
           </Text>
-          <View style={styles.presetRow}>
-            {REST_PRESETS.map((sec) => {
-              const active = settings.defaultRestSec === sec;
-              return (
-                <Pressable
-                  key={sec}
-                  onPress={() => updateSettings({ defaultRestSec: sec })}
-                  style={[
-                    styles.presetChip,
-                    {
-                      backgroundColor: active
-                        ? themeColors.primary
-                        : themeColors.surfaceElevated,
-                      borderColor: active ? themeColors.primary : themeColors.border,
-                    },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                >
-                  <Text
-                    style={[
-                      typography.labelSm,
+          <View
+            style={[
+              styles.card,
+              cardElevation,
+              {
+                backgroundColor: themeColors.surface,
+                borderColor: themeColors.borderSubtle,
+              },
+            ]}
+          >
+            <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
+              Tempo padrão de descanso
+            </Text>
+            <View style={styles.presetRow}>
+              {REST_PRESETS.map((sec) => {
+                const active = settings.defaultRestSec === sec;
+                return (
+                  <MotionPressable
+                    key={sec}
+                    preset="chip"
+                    haptic="selection"
+                    borderRadius={radii.sm}
+                    onPress={() => updateSettings({ defaultRestSec: sec })}
+                    contentStyle={[
+                      styles.presetChip,
                       {
-                        color: active
-                          ? themeColors.primaryContrast
-                          : themeColors.textPrimary,
+                        backgroundColor: active
+                          ? themeColors.primary
+                          : themeColors.surfaceElevated,
+                        borderColor: active
+                          ? themeColors.primary
+                          : themeColors.borderSubtle,
                       },
                     ]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
                   >
-                    {sec}s
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* Preferences Toggles */}
-        <View style={[styles.card, { backgroundColor: themeColors.surface }]}>
-          <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
-            Preferências do App
-          </Text>
-
-          <View style={styles.switchRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={[typography.bodyLg, { color: themeColors.textPrimary }]}>
-                Tema escuro
-              </Text>
-              <Text style={[typography.caption, { color: themeColors.textSecondary }]}>
-                Alternar entre tema escuro e claro
-              </Text>
+                    <Text
+                      style={[
+                        typography.metricSm,
+                        {
+                          color: active
+                            ? themeColors.primaryContrast
+                            : themeColors.textPrimary,
+                        },
+                      ]}
+                    >
+                      {sec}s
+                    </Text>
+                  </MotionPressable>
+                );
+              })}
             </View>
-            <Switch
-              value={settings.theme === 'dark'}
-              onValueChange={(val) => updateSettings({ theme: val ? 'dark' : 'light' })}
-              trackColor={{ false: themeColors.border, true: themeColors.primary }}
-              accessibilityLabel="Ativar tema escuro"
+
+            <View
+              style={[
+                styles.hairlineDivider,
+                { backgroundColor: themeColors.borderSubtle },
+              ]}
             />
-          </View>
 
-          <View style={styles.switchRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={[typography.bodyLg, { color: themeColors.textPrimary }]}>
-                Som de alerta no descanso
-              </Text>
-            </View>
-            <Switch
-              value={settings.soundEnabled}
-              onValueChange={(val) => updateSettings({ soundEnabled: val })}
-              trackColor={{ false: themeColors.border, true: themeColors.primary }}
-              accessibilityLabel="Ativar som de alerta ao finalizar descanso"
-            />
-          </View>
-
-          <View style={styles.switchRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={[typography.bodyLg, { color: themeColors.textPrimary }]}>
-                Vibração tátil
-              </Text>
-            </View>
-            <Switch
-              value={settings.hapticsEnabled}
-              onValueChange={(val) => updateSettings({ hapticsEnabled: val })}
-              trackColor={{ false: themeColors.border, true: themeColors.primary }}
-              accessibilityLabel="Ativar vibração tátil"
-            />
-          </View>
-
-          <View style={styles.switchRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={[typography.bodyLg, { color: themeColors.textPrimary }]}>
-                Notificações em 2º plano
-              </Text>
-              <Text style={[typography.caption, { color: themeColors.textSecondary }]}>
-                Aviso quando o descanso terminar com a tela bloqueada
-              </Text>
-            </View>
-            <Switch
-              value={settings.notificationsEnabled && notificationGranted}
-              onValueChange={handleToggleNotifications}
-              trackColor={{ false: themeColors.border, true: themeColors.primary }}
-              accessibilityLabel="Ativar notificações em segundo plano"
-            />
-          </View>
-        </View>
-
-        {/* App Updates Card */}
-        <View style={[styles.card, { backgroundColor: themeColors.surface }]}>
-          <View style={styles.updateHeaderRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
-                Atualizações do App
-              </Text>
-              <Text style={[typography.caption, { color: themeColors.textSecondary }]}>
-                Versão instalada: v{currentAppVersion}
-              </Text>
-            </View>
-            {availableUpdate && (
+            <MotionPressable
+              preset="card"
+              sound="click"
+              borderRadius={radii.md}
+              onPress={() => router.push('/library')}
+              contentStyle={styles.inlineLinkRow}
+              accessibilityRole="button"
+            >
               <View
                 style={[
-                  styles.updateBadge,
-                  { backgroundColor: themeColors.primary + '24' },
+                  styles.settingIconBox,
+                  { backgroundColor: themeColors.primarySoft },
                 ]}
               >
-                <Text style={[typography.caption, { color: themeColors.primary }]}>
-                  v{availableUpdate.latestVersion} disponível
+                <Ionicons name="book-outline" size={18} color={themeColors.primary} />
+              </View>
+              <Text style={[typography.bodyLg, { color: themeColors.textPrimary, flex: 1, fontWeight: '600' }]}>
+                Biblioteca de Exercícios
+              </Text>
+              <Ionicons name="chevron-forward" size={18} color={themeColors.textMuted} />
+            </MotionPressable>
+          </View>
+        </View>
+
+        {/* 3. PREFERÊNCIAS Group */}
+        <View style={styles.groupBlock}>
+          <Text style={[typography.kicker, styles.sectionKicker, { color: themeColors.textMuted }]}>
+            Preferências
+          </Text>
+          <View
+            style={[
+              styles.settingsCard,
+              cardElevation,
+              {
+                backgroundColor: themeColors.surface,
+                borderColor: themeColors.borderSubtle,
+              },
+            ]}
+          >
+            {/* Dark Mode */}
+            <View style={styles.settingRow}>
+              <View style={[styles.settingIconBox, { backgroundColor: themeColors.surfaceElevated }]}>
+                <Ionicons name="moon-outline" size={18} color={themeColors.textSecondary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[typography.bodyLg, { color: themeColors.textPrimary, fontWeight: '500' }]}>
+                  Tema escuro
+                </Text>
+                <Text style={[typography.caption, { color: themeColors.textMuted }]}>
+                  Alternar entre tema escuro e claro
                 </Text>
               </View>
+              <Switch
+                value={settings.theme === 'dark'}
+                onValueChange={(val) => updateSettings({ theme: val ? 'dark' : 'light' })}
+                trackColor={switchTrack}
+                thumbColor={
+                  settings.theme === 'dark'
+                    ? themeColors.primaryContrast
+                    : themeColors.switchThumbOff
+                }
+                accessibilityLabel="Tema escuro"
+              />
+            </View>
+
+            <View style={[styles.insetDivider, { backgroundColor: themeColors.borderSubtle }]} />
+
+            {/* Rest Alert Sound */}
+            <View style={styles.settingRow}>
+              <View style={[styles.settingIconBox, { backgroundColor: themeColors.surfaceElevated }]}>
+                <Ionicons name="volume-high-outline" size={18} color={themeColors.textSecondary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[typography.bodyLg, { color: themeColors.textPrimary, fontWeight: '500' }]}>
+                  Som de alerta no descanso
+                </Text>
+                <Text style={[typography.caption, { color: themeColors.textMuted }]}>
+                  Aviso sonoro ao finalizar o cronômetro
+                </Text>
+              </View>
+              <Switch
+                value={settings.soundEnabled}
+                onValueChange={(val) => updateSettings({ soundEnabled: val })}
+                trackColor={switchTrack}
+                thumbColor={
+                  settings.soundEnabled
+                    ? themeColors.primaryContrast
+                    : themeColors.switchThumbOff
+                }
+                accessibilityLabel="Som de alerta no descanso"
+              />
+            </View>
+
+            <View style={[styles.insetDivider, { backgroundColor: themeColors.borderSubtle }]} />
+
+            {/* NEW: UI Button Click Sound Effects */}
+            <View style={styles.settingRow}>
+              <View style={[styles.settingIconBox, { backgroundColor: themeColors.surfaceElevated }]}>
+                <Ionicons name="musical-notes-outline" size={18} color={themeColors.textSecondary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[typography.bodyLg, { color: themeColors.textPrimary, fontWeight: '500' }]}>
+                  Efeitos sonoros nos botões
+                </Text>
+                <Text style={[typography.caption, { color: themeColors.textMuted }]}>
+                  Som sutil ao tocar nos botões principais
+                </Text>
+              </View>
+              <Switch
+                value={settings.uiSoundsEnabled}
+                onValueChange={(val) => updateSettings({ uiSoundsEnabled: val })}
+                trackColor={switchTrack}
+                thumbColor={
+                  settings.uiSoundsEnabled
+                    ? themeColors.primaryContrast
+                    : themeColors.switchThumbOff
+                }
+                accessibilityLabel="Efeitos sonoros nos botões"
+                accessibilityHint="Reproduz um som sutil ao tocar nos botões principais"
+              />
+            </View>
+
+            <View style={[styles.insetDivider, { backgroundColor: themeColors.borderSubtle }]} />
+
+            {/* Haptics */}
+            <View style={styles.settingRow}>
+              <View style={[styles.settingIconBox, { backgroundColor: themeColors.surfaceElevated }]}>
+                <Ionicons name="phone-portrait-outline" size={18} color={themeColors.textSecondary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[typography.bodyLg, { color: themeColors.textPrimary, fontWeight: '500' }]}>
+                  Vibração tátil
+                </Text>
+              </View>
+              <Switch
+                value={settings.hapticsEnabled}
+                onValueChange={(val) => updateSettings({ hapticsEnabled: val })}
+                trackColor={switchTrack}
+                thumbColor={
+                  settings.hapticsEnabled
+                    ? themeColors.primaryContrast
+                    : themeColors.switchThumbOff
+                }
+                accessibilityLabel="Vibração tátil"
+              />
+            </View>
+
+            <View style={[styles.insetDivider, { backgroundColor: themeColors.borderSubtle }]} />
+
+            {/* Background Notifications */}
+            <View style={styles.settingRow}>
+              <View style={[styles.settingIconBox, { backgroundColor: themeColors.surfaceElevated }]}>
+                <Ionicons name="notifications-outline" size={18} color={themeColors.textSecondary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[typography.bodyLg, { color: themeColors.textPrimary, fontWeight: '500' }]}>
+                  Notificações em 2º plano
+                </Text>
+                <Text style={[typography.caption, { color: themeColors.textMuted }]}>
+                  Aviso quando o descanso terminar com a tela bloqueada
+                </Text>
+              </View>
+              <Switch
+                value={settings.notificationsEnabled && notificationGranted}
+                onValueChange={handleToggleNotifications}
+                trackColor={switchTrack}
+                thumbColor={
+                  settings.notificationsEnabled && notificationGranted
+                    ? themeColors.primaryContrast
+                    : themeColors.switchThumbOff
+                }
+                accessibilityLabel="Notificações em segundo plano"
+              />
+            </View>
+          </View>
+        </View>
+
+        {/* 4. SISTEMA Group (In-App Updates + Danger Zone) */}
+        <View style={styles.groupBlock}>
+          <Text style={[typography.kicker, styles.sectionKicker, { color: themeColors.textMuted }]}>
+            Sistema
+          </Text>
+
+          <View
+            style={[
+              styles.card,
+              cardElevation,
+              {
+                backgroundColor: themeColors.surface,
+                borderColor: themeColors.borderSubtle,
+              },
+            ]}
+          >
+            <View style={styles.rowBetween}>
+              <View style={{ flex: 1 }}>
+                <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
+                  Atualizações do App
+                </Text>
+                <Text style={[typography.caption, { color: themeColors.textMuted }]}>
+                  Download e instalação direta pelo aplicativo
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.versionPill,
+                  {
+                    backgroundColor: availableUpdate
+                      ? themeColors.primarySoft
+                      : themeColors.surfaceElevated,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    typography.metricSm,
+                    {
+                      color: availableUpdate
+                        ? themeColors.primary
+                        : themeColors.textSecondary,
+                    },
+                  ]}
+                >
+                  {availableUpdate
+                    ? `v${availableUpdate.latestVersion} nova`
+                    : `v${currentAppVersion}`}
+                </Text>
+              </View>
+            </View>
+
+            {availableUpdate ? (
+              <MotionPressable
+                preset="primaryCta"
+                sound="click"
+                onPress={openUpdateModal}
+                rippleColor={themeColors.primaryContrast + '2E'}
+                contentStyle={[
+                  styles.primaryBtn,
+                  { backgroundColor: themeColors.primary },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={`Baixar atualização versão ${availableUpdate.latestVersion}`}
+              >
+                <Ionicons
+                  name="download-outline"
+                  size={18}
+                  color={themeColors.primaryContrast}
+                />
+                <Text
+                  style={[
+                    typography.labelLg,
+                    styles.uppercase,
+                    { color: themeColors.primaryContrast },
+                  ]}
+                >
+                  Baixar versão v{availableUpdate.latestVersion}
+                </Text>
+              </MotionPressable>
+            ) : (
+              <MotionPressable
+                preset="primaryCta"
+                sound="click"
+                disabled={isCheckingUpdate}
+                onPress={handleManualUpdateCheck}
+                contentStyle={[
+                  styles.secondaryBtn,
+                  {
+                    backgroundColor: themeColors.surfaceElevated,
+                    borderColor: themeColors.borderSubtle,
+                  },
+                ]}
+                accessibilityRole="button"
+              >
+                {isCheckingUpdate ? (
+                  <ActivityIndicator size="small" color={themeColors.primary} />
+                ) : (
+                  <Ionicons
+                    name="cloud-download-outline"
+                    size={18}
+                    color={themeColors.primary}
+                  />
+                )}
+                <Text
+                  style={[
+                    typography.labelLg,
+                    styles.uppercase,
+                    { color: themeColors.textPrimary },
+                  ]}
+                >
+                  {isCheckingUpdate ? 'Verificando...' : 'Buscar atualização'}
+                </Text>
+              </MotionPressable>
+            )}
+
+            {updateFeedback && (
+              <Text
+                accessibilityRole={updateFeedback.type === 'error' ? 'alert' : 'text'}
+                style={[
+                  typography.bodyMd,
+                  {
+                    color:
+                      updateFeedback.type === 'error'
+                        ? themeColors.danger
+                        : themeColors.success,
+                  },
+                ]}
+              >
+                {updateFeedback.text}
+              </Text>
             )}
           </View>
 
-          {availableUpdate ? (
-            <Pressable
-              onPress={openUpdateModal}
-              style={[styles.primaryBtn, { backgroundColor: themeColors.primary }]}
-              accessibilityRole="button"
-              accessibilityLabel={`Ver e baixar atualização versão ${availableUpdate.latestVersion}`}
-            >
-              <Text style={[typography.labelLg, { color: themeColors.primaryContrast }]}>
-                BAIXAR NOVA VERSÃO (v{availableUpdate.latestVersion})
-              </Text>
-            </Pressable>
-          ) : (
-            <Pressable
-              onPress={handleManualUpdateCheck}
-              disabled={isCheckingUpdate}
+          <MotionPressable
+            preset="card"
+            sound="click"
+            borderRadius={radii.lg}
+            onPress={handleResetAll}
+            rippleColor={themeColors.dangerSoft}
+            contentStyle={[
+              styles.dangerRow,
+              {
+                backgroundColor: themeColors.surface,
+                borderColor: themeColors.borderSubtle,
+              },
+            ]}
+            accessibilityRole="button"
+          >
+            <View
               style={[
-                styles.secondaryBtn,
-                {
-                  backgroundColor: themeColors.surfaceElevated,
-                  borderColor: themeColors.border,
-                  opacity: isCheckingUpdate ? 0.65 : 1,
-                },
-              ]}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: isCheckingUpdate }}
-            >
-              {isCheckingUpdate ? (
-                <ActivityIndicator size="small" color={themeColors.primary} />
-              ) : (
-                <Ionicons name="cloud-download-outline" size={18} color={themeColors.primary} />
-              )}
-              <Text style={[typography.labelLg, { color: themeColors.textPrimary }]}>
-                {isCheckingUpdate ? 'VERIFICANDO...' : 'VERIFICAR ATUALIZAÇÕES'}
-              </Text>
-            </Pressable>
-          )}
-
-          {updateFeedback && (
-            <Text
-              accessibilityRole={updateFeedback.type === 'error' ? 'alert' : 'text'}
-              style={[
-                typography.bodyMd,
-                {
-                  color:
-                    updateFeedback.type === 'error'
-                      ? themeColors.danger
-                      : themeColors.success,
-                },
+                styles.settingIconBox,
+                { backgroundColor: themeColors.dangerSoft },
               ]}
             >
-              {updateFeedback.text}
+              <Ionicons name="trash-outline" size={18} color={themeColors.danger} />
+            </View>
+            <Text style={[typography.bodyLg, { color: themeColors.danger, flex: 1, fontWeight: '600' }]}>
+              Resetar dados locais
             </Text>
-          )}
+          </MotionPressable>
         </View>
-
-        {/* Library & Reset */}
-        <Pressable
-          onPress={() => router.push('/library')}
-          style={[styles.rowBtn, { backgroundColor: themeColors.surface }]}
-          accessibilityRole="button"
-        >
-          <Ionicons name="book-outline" size={20} color={themeColors.primary} />
-          <Text style={[typography.bodyLg, { color: themeColors.textPrimary, flex: 1 }]}>
-            Biblioteca de Exercícios
-          </Text>
-          <Ionicons name="chevron-forward" size={20} color={themeColors.textSecondary} />
-        </Pressable>
-
-        <Pressable
-          onPress={handleResetAll}
-          style={[
-            styles.rowBtn,
-            {
-              backgroundColor: themeColors.surface,
-              borderColor: themeColors.danger + '40',
-              borderWidth: 1,
-            },
-          ]}
-          accessibilityRole="button"
-        >
-          <Ionicons name="trash-outline" size={20} color={themeColors.danger} />
-          <Text style={[typography.bodyLg, { color: themeColors.danger, flex: 1 }]}>
-            Resetar dados locais
-          </Text>
-        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );
@@ -421,29 +670,105 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   container: {
     padding: spacing.md,
-    gap: spacing.md,
+    gap: spacing.lg,
     paddingBottom: spacing.xxl,
+    maxWidth: 640,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  headerBlock: {
+    gap: 2,
+  },
+  groupBlock: {
+    gap: spacing.xs,
+  },
+  sectionKicker: {
+    paddingHorizontal: spacing.xxs,
   },
   card: {
-    borderRadius: radii.lg,
+    borderRadius: radii.xl,
+    borderWidth: borders.thin,
     padding: spacing.md,
     gap: spacing.sm,
   },
+  settingsCard: {
+    borderRadius: radii.xl,
+    borderWidth: borders.thin,
+    overflow: 'hidden',
+  },
+  settingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    minHeight: 58,
+    gap: spacing.sm,
+  },
+  settingIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: radii.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  insetDivider: {
+    height: borders.hairline,
+    marginLeft: 62,
+  },
+  hairlineDivider: {
+    height: borders.hairline,
+    marginVertical: spacing.xxs,
+  },
+  inlineLinkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 48,
+    gap: spacing.sm,
+    paddingVertical: 4,
+  },
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    flexWrap: 'wrap',
+  },
+  goalBadge: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+  },
+  versionPill: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radii.pill,
+  },
+  chipWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  equipChip: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radii.xs,
+    borderWidth: borders.thin,
+  },
   btnStack: {
     gap: spacing.xs,
-    marginTop: spacing.xs,
+    marginTop: spacing.xxs,
   },
   primaryBtn: {
     minHeight: 50,
-    borderRadius: radii.md,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: spacing.xs,
     paddingHorizontal: spacing.md,
   },
   secondaryBtn: {
     minHeight: 48,
-    borderRadius: radii.md,
-    borderWidth: 1,
+    borderWidth: borders.thin,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -457,37 +782,21 @@ const styles = StyleSheet.create({
   },
   presetChip: {
     minWidth: 56,
-    minHeight: 48,
-    borderRadius: radii.sm,
-    borderWidth: 1,
+    minHeight: 46,
+    borderWidth: borders.thin,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
   },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 48,
-    gap: spacing.sm,
-  },
-  rowBtn: {
-    minHeight: 54,
-    borderRadius: radii.lg,
+  dangerRow: {
+    minHeight: 56,
+    borderWidth: borders.thin,
     paddingHorizontal: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
   },
-  updateHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  updateBadge: {
-    paddingHorizontal: spacing.xs,
-    paddingVertical: 4,
-    borderRadius: radii.pill,
+  uppercase: {
+    textTransform: 'uppercase',
   },
 });

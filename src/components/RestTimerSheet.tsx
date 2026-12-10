@@ -1,9 +1,10 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { formatMMSS } from '../services/restTimer';
-import { elevation, radii, spacing, typography } from '../theme/tokens';
+import { borders, elevation, radii, spacing, typography } from '../theme/tokens';
+import { MotionPressable } from './MotionPressable';
 
 interface RestTimerSheetProps {
   exerciseName?: string;
@@ -16,6 +17,7 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
 }) => {
   const {
     themeColors,
+    settings,
     restTimer,
     restRemainingSec,
     notificationGranted,
@@ -38,50 +40,73 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
     ? 1
     : Math.max(0, Math.min(1, restRemainingSec / targetTotal));
 
-  const barColor = isFinished
+  const accentColor = isFinished
     ? themeColors.success
     : restRemainingSec <= 5 && (isRunning || isPaused)
     ? themeColors.warning
     : themeColors.primary;
 
+  const consoleBorderColor = isFinished
+    ? themeColors.success
+    : isRunning
+    ? accentColor
+    : themeColors.borderSubtle;
+
   return (
     <View
       style={[
         styles.container,
-        elevation.lg,
+        settings.theme === 'light' ? elevation.md : elevation.none,
         {
-          backgroundColor: themeColors.surfaceElevated,
-          borderColor: themeColors.border + '4D',
+          backgroundColor: themeColors.surface,
+          borderColor: consoleBorderColor,
         },
       ]}
     >
       <View style={styles.headerRow}>
         <View style={styles.titleGroup}>
-          <Ionicons name="timer-outline" size={18} color={barColor} />
-          <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
-            {isFinished ? 'DESCANSO CONCLUÍDO!' : 'CRONÔMETRO DE DESCANSO'}
+          <View
+            style={[
+              styles.statusDot,
+              {
+                backgroundColor: isRunning || isFinished ? accentColor : themeColors.border,
+              },
+            ]}
+          />
+          <Text
+            style={[
+              typography.kicker,
+              { color: isFinished ? themeColors.success : themeColors.textMuted },
+            ]}
+          >
+            {isFinished ? 'Descanso concluído' : 'Cronômetro de descanso'}
           </Text>
         </View>
 
         {!notificationGranted && (
-          <Pressable
+          <MotionPressable
+            preset="chip"
+            haptic="selection"
             onPress={requestNotifications}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            style={styles.notifBadge}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            contentStyle={[
+              styles.notifBadge,
+              { backgroundColor: themeColors.warningSoft },
+            ]}
             accessibilityRole="button"
             accessibilityLabel="Ativar notificações para alerta em segundo plano"
           >
-            <Ionicons name="notifications-off-outline" size={14} color={themeColors.warning} />
-            <Text style={[typography.caption, { color: themeColors.warning }]}>
-              Ativar alerta 2º plano
+            <Ionicons name="notifications-off-outline" size={13} color={themeColors.warning} />
+            <Text style={[typography.caption, { color: themeColors.warning, fontWeight: '700' }]}>
+              Alerta 2º plano
             </Text>
-          </Pressable>
+          </MotionPressable>
         )}
       </View>
 
       {/* Progress Bar */}
       <View
-        style={[styles.progressTrack, { backgroundColor: themeColors.surface }]}
+        style={[styles.progressTrack, { backgroundColor: themeColors.surfaceElevated }]}
         accessibilityRole="progressbar"
         accessibilityValue={{ min: 0, max: targetTotal, now: restRemainingSec }}
       >
@@ -90,7 +115,7 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
             styles.progressFill,
             {
               width: `${Math.round(progressRatio * 100)}%`,
-              backgroundColor: barColor,
+              backgroundColor: accentColor,
             },
           ]}
         />
@@ -99,7 +124,10 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
       {/* Countdown Display — accessibilityLiveRegion="none" to prevent TalkBack flood */}
       <View style={styles.displayRow}>
         <Text
-          style={[typography.timerDisplay, { color: isFinished ? themeColors.success : themeColors.textPrimary }]}
+          style={[
+            typography.timerDisplay,
+            { color: isFinished ? themeColors.success : themeColors.textPrimary },
+          ]}
           maxFontSizeMultiplier={1.35}
           accessibilityLiveRegion="none"
           accessibilityLabel={`Tempo restante: ${formatMMSS(restRemainingSec)}`}
@@ -107,7 +135,12 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
           {formatMMSS(restRemainingSec)}
         </Text>
         {isFinished && (
-          <Text style={[typography.bodyMd, { color: themeColors.success, marginTop: spacing.xxs }]}>
+          <Text
+            style={[
+              typography.bodyMd,
+              { color: themeColors.success, fontWeight: '600', marginTop: 2 },
+            ]}
+          >
             Bora para a próxima série!
           </Text>
         )}
@@ -115,57 +148,60 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
 
       {/* Primary CTA when idle or finished */}
       {(isIdle || isFinished) && (
-        <Pressable
+        <MotionPressable
+          preset="primaryCta"
+          sound="click"
           onPress={() => startRest(recommendedRestSec, exerciseName)}
-          android_ripple={{ color: themeColors.primaryContrast + '29' }}
-          style={({ pressed }) => [
+          rippleColor={themeColors.primaryContrast + '2E'}
+          contentStyle={[
             styles.primaryBtn,
-            {
-              backgroundColor: themeColors.primary,
-              opacity: pressed ? 0.9 : 1,
-            },
+            { backgroundColor: themeColors.primary },
           ]}
           accessibilityRole="button"
           accessibilityLabel="Iniciar cronômetro de descanso"
         >
           <Ionicons name="play" size={18} color={themeColors.primaryContrast} />
-          <Text style={[typography.labelLg, { color: themeColors.primaryContrast }]}>
-            INICIAR DESCANSO
+          <Text
+            style={[
+              typography.labelLg,
+              styles.uppercase,
+              { color: themeColors.primaryContrast },
+            ]}
+          >
+            Iniciar descanso
           </Text>
-        </Pressable>
+        </MotionPressable>
       )}
 
-      {/* Controls Row: -15s | Pausar/Retomar | +15s | Reiniciar */}
+      {/* Controls Row: -15s | Pausar/Retomar | +15s | Reiniciar | Pular */}
       <View style={styles.controlsRow}>
-        <Pressable
-          onPress={() => adjustRest(-15)}
+        <MotionPressable
+          preset="iconAction"
+          haptic="selection"
           disabled={isFinished}
-          android_ripple={{ color: themeColors.textPrimary + '1A' }}
-          style={({ pressed }) => [
+          onPress={() => adjustRest(-15)}
+          contentStyle={[
             styles.controlBtn,
             {
-              backgroundColor: themeColors.surface,
-              borderColor: themeColors.border,
-              opacity: isFinished ? 0.4 : pressed ? 0.85 : 1,
+              backgroundColor: themeColors.surfaceElevated,
+              borderColor: themeColors.borderSubtle,
             },
           ]}
           accessibilityRole="button"
           accessibilityLabel="Remover 15 segundos do descanso"
-          accessibilityState={{ disabled: isFinished }}
         >
-          <Text style={[typography.labelSm, { color: themeColors.textPrimary }]}>-15s</Text>
-        </Pressable>
+          <Text style={[typography.metricSm, { color: themeColors.textPrimary }]}>-15s</Text>
+        </MotionPressable>
 
         {(isRunning || isPaused) && (
-          <Pressable
+          <MotionPressable
+            preset="primaryCta"
+            sound="click"
             onPress={isRunning ? pauseRest : resumeRest}
-            android_ripple={{ color: themeColors.primaryContrast + '29' }}
-            style={({ pressed }) => [
+            rippleColor={themeColors.primaryContrast + '2E'}
+            contentStyle={[
               styles.controlBtnWide,
-              {
-                backgroundColor: themeColors.primary,
-                opacity: pressed ? 0.9 : 1,
-              },
+              { backgroundColor: themeColors.primary },
             ]}
             accessibilityRole="button"
             accessibilityLabel={isRunning ? 'Pausar descanso' : 'Retomar descanso'}
@@ -178,60 +214,60 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
             <Text style={[typography.labelSm, { color: themeColors.primaryContrast }]}>
               {isRunning ? 'Pausar' : 'Retomar'}
             </Text>
-          </Pressable>
+          </MotionPressable>
         )}
 
-        <Pressable
+        <MotionPressable
+          preset="iconAction"
+          haptic="selection"
           onPress={() => adjustRest(15)}
-          android_ripple={{ color: themeColors.textPrimary + '1A' }}
-          style={({ pressed }) => [
+          contentStyle={[
             styles.controlBtn,
             {
-              backgroundColor: themeColors.surface,
-              borderColor: themeColors.border,
-              opacity: pressed ? 0.85 : 1,
+              backgroundColor: themeColors.surfaceElevated,
+              borderColor: themeColors.borderSubtle,
             },
           ]}
           accessibilityRole="button"
           accessibilityLabel="Adicionar 15 segundos ao descanso"
         >
-          <Text style={[typography.labelSm, { color: themeColors.textPrimary }]}>+15s</Text>
-        </Pressable>
+          <Text style={[typography.metricSm, { color: themeColors.textPrimary }]}>+15s</Text>
+        </MotionPressable>
 
-        <Pressable
+        <MotionPressable
+          preset="iconAction"
+          haptic="selection"
           onPress={() => resetRest(false)}
-          android_ripple={{ color: themeColors.textPrimary + '1A' }}
-          style={({ pressed }) => [
+          contentStyle={[
             styles.controlBtn,
             {
-              backgroundColor: themeColors.surface,
-              borderColor: themeColors.border,
-              opacity: pressed ? 0.85 : 1,
+              backgroundColor: themeColors.surfaceElevated,
+              borderColor: themeColors.borderSubtle,
             },
           ]}
           accessibilityRole="button"
           accessibilityLabel="Reiniciar cronômetro para o tempo inicial"
         >
           <Ionicons name="refresh" size={18} color={themeColors.textPrimary} />
-        </Pressable>
+        </MotionPressable>
 
         {(isRunning || isPaused) && (
-          <Pressable
+          <MotionPressable
+            preset="iconAction"
+            haptic="selection"
             onPress={skipRest}
-            android_ripple={{ color: themeColors.danger + '22' }}
-            style={({ pressed }) => [
+            contentStyle={[
               styles.controlBtn,
               {
-                backgroundColor: themeColors.surface,
-                borderColor: themeColors.border,
-                opacity: pressed ? 0.85 : 1,
+                backgroundColor: themeColors.surfaceElevated,
+                borderColor: themeColors.borderSubtle,
               },
             ]}
             accessibilityRole="button"
             accessibilityLabel="Pular descanso"
           >
             <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>Pular</Text>
-          </Pressable>
+          </MotionPressable>
         )}
       </View>
     </View>
@@ -240,9 +276,9 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    padding: spacing.md,
+    borderRadius: radii.xl,
+    borderWidth: borders.focus,
+    padding: spacing.lg,
     gap: spacing.sm,
   },
   headerRow: {
@@ -257,12 +293,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
   },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: radii.pill,
+  },
   notifBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
     paddingHorizontal: spacing.xs,
     paddingVertical: 4,
+    borderRadius: radii.pill,
   },
   progressTrack: {
     height: 6,
@@ -278,13 +320,15 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xxs,
   },
   primaryBtn: {
-    minHeight: 50,
-    borderRadius: radii.md,
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
     paddingHorizontal: spacing.md,
+  },
+  uppercase: {
+    textTransform: 'uppercase',
   },
   controlsRow: {
     flexDirection: 'row',
@@ -294,22 +338,20 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   controlBtn: {
-    minWidth: 52,
+    minWidth: 54,
     minHeight: 48,
-    borderRadius: radii.sm,
-    borderWidth: 1,
+    borderWidth: borders.thin,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
   },
   controlBtnWide: {
-    minWidth: 104,
+    minWidth: 108,
     minHeight: 48,
-    borderRadius: radii.sm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xxs,
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.md,
   },
 });

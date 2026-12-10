@@ -1,7 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import {
+  ExerciseLedgerItem,
+  IndexedExerciseList,
+} from '../../components/IndexedExerciseRow';
+import { MotionPressable } from '../../components/MotionPressable';
 import { useApp } from '../../context/AppContext';
 import {
   formatDurationReadable,
@@ -11,24 +16,24 @@ import {
   toLocalDateKey,
 } from '../../services/dateUtils';
 import { buildHistoryMap, getCalendarDayStatus } from '../../services/statsAndCalendar';
-import { radii, spacing, typography } from '../../theme/tokens';
+import { borders, elevation, radii, spacing, typography } from '../../theme/tokens';
 
 const WEEKDAY_HEADERS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
 export default function CalendarScreen() {
-  const { themeColors, history, weeklyPlan } = useApp();
-  const today = new Date();
+  const { themeColors, settings, history, weeklyPlan } = useApp();
+  const today = useMemo(() => new Date(), []);
   const todayKey = toLocalDateKey(today);
 
   const [viewYear, setViewYear] = useState(today.getFullYear());
-  const [viewMonth, setViewMonth] = useState(today.getMonth()); // 0..11
+  const [viewMonth, setViewMonth] = useState(today.getMonth());
   const [selectedDateKey, setSelectedDateKey] = useState(todayKey);
 
   const historyMap = useMemo(() => buildHistoryMap(history), [history]);
 
   const monthCells = useMemo(() => {
     const firstDay = new Date(viewYear, viewMonth, 1);
-    const startOffset = firstDay.getDay(); // 0=Sun..6=Sat
+    const startOffset = firstDay.getDay();
     const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
 
     const cells: ({ day: number; dateKey: string } | null)[] = [];
@@ -59,50 +64,94 @@ export default function CalendarScreen() {
   const selectedDow = parseLocalDateKey(selectedDateKey).getDay();
   const selectedDayPlan = weeklyPlan?.days.find((d) => d.dayOfWeek === selectedDow);
 
+  const selectedLedgerItems: ExerciseLedgerItem[] = useMemo(() => {
+    if (!selectedEntry) return [];
+    return selectedEntry.exercises.map((ex, idx) => ({
+      key: `${ex.exerciseId}-${idx}`,
+      name: ex.exerciseName,
+      prescription: `${ex.setsCompleted}/${ex.setsTotal}`,
+      completed: ex.setsCompleted >= ex.setsTotal && ex.setsTotal > 0,
+    }));
+  }, [selectedEntry]);
+
+  const cardElevation = settings.theme === 'light' ? elevation.sm : elevation.none;
+
   return (
     <SafeAreaView
       edges={['top']}
       style={[styles.safe, { backgroundColor: themeColors.background }]}
     >
       <ScrollView contentContainerStyle={styles.container}>
-        <Text
-          style={[typography.titleLg, { color: themeColors.textPrimary }]}
-          accessibilityRole="header"
-        >
-          Calendário de Treinos
-        </Text>
+        <View style={styles.headerBlock}>
+          <Text style={[typography.kicker, { color: themeColors.primary }]}>
+            Consistência
+          </Text>
+          <Text
+            style={[typography.displaySm, { color: themeColors.textPrimary }]}
+            accessibilityRole="header"
+          >
+            Calendário
+          </Text>
+        </View>
 
-        {/* Month Selector */}
-        <View style={[styles.calendarCard, { backgroundColor: themeColors.surface }]}>
+        {/* Month Matrix Card */}
+        <View
+          style={[
+            styles.calendarCard,
+            cardElevation,
+            {
+              backgroundColor: themeColors.surface,
+              borderColor: themeColors.borderSubtle,
+            },
+          ]}
+        >
           <View style={styles.monthHeader}>
-            <Pressable
+            <MotionPressable
+              preset="iconAction"
+              haptic="selection"
+              borderRadius={radii.md}
               onPress={() => changeMonth(-1)}
-              style={styles.navBtn}
+              contentStyle={[
+                styles.navBtn,
+                {
+                  backgroundColor: themeColors.surfaceElevated,
+                  borderColor: themeColors.borderSubtle,
+                },
+              ]}
               accessibilityRole="button"
               accessibilityLabel="Mês anterior"
             >
-              <Ionicons name="chevron-back" size={22} color={themeColors.textPrimary} />
-            </Pressable>
+              <Ionicons name="chevron-back" size={20} color={themeColors.textPrimary} />
+            </MotionPressable>
 
             <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
               {getMonthNamePT(viewMonth)} {viewYear}
             </Text>
 
-            <Pressable
+            <MotionPressable
+              preset="iconAction"
+              haptic="selection"
+              borderRadius={radii.md}
               onPress={() => changeMonth(1)}
-              style={styles.navBtn}
+              contentStyle={[
+                styles.navBtn,
+                {
+                  backgroundColor: themeColors.surfaceElevated,
+                  borderColor: themeColors.borderSubtle,
+                },
+              ]}
               accessibilityRole="button"
               accessibilityLabel="Próximo mês"
             >
-              <Ionicons name="chevron-forward" size={22} color={themeColors.textPrimary} />
-            </Pressable>
+              <Ionicons name="chevron-forward" size={20} color={themeColors.textPrimary} />
+            </MotionPressable>
           </View>
 
           {/* Weekday Headers */}
           <View style={styles.weekHeaderRow}>
             {WEEKDAY_HEADERS.map((label, idx) => (
               <View key={idx} style={styles.headerCell}>
-                <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
+                <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
                   {label}
                 </Text>
               </View>
@@ -127,41 +176,42 @@ export default function CalendarScreen() {
 
               let bgColor = 'transparent';
               let borderColor = 'transparent';
-              let textColor = themeColors.textSecondary;
+              let textColor = themeColors.textMuted;
 
               if (status === 'completed') {
-                bgColor = themeColors.success + '2E';
-                borderColor = themeColors.success;
+                bgColor = themeColors.successSoft;
                 textColor = themeColors.textPrimary;
               } else if (status === 'rest') {
                 bgColor = themeColors.surfaceElevated;
-                borderColor = themeColors.restDay + '66';
-                textColor = themeColors.textSecondary;
+                textColor = themeColors.textMuted;
               } else if (status === 'missed') {
-                bgColor = themeColors.danger + '1A';
-                borderColor = themeColors.danger + '80';
-                textColor = themeColors.danger;
+                textColor = themeColors.textSecondary;
+              }
+
+              if (isToday && !isSelected) {
+                borderColor = themeColors.primary;
+                textColor = themeColors.primary;
               }
 
               if (isSelected) {
                 bgColor = themeColors.primary;
                 borderColor = themeColors.primary;
                 textColor = themeColors.primaryContrast;
-              } else if (isToday) {
-                borderColor = themeColors.primary;
-                textColor = themeColors.textPrimary;
               }
 
               return (
                 <View key={cell.dateKey} style={styles.dayCellSlot}>
-                  <Pressable
+                  <MotionPressable
+                    preset="chip"
+                    haptic="selection"
+                    borderRadius={radii.md}
                     onPress={() => setSelectedDateKey(cell.dateKey)}
-                    style={[
+                    contentStyle={[
                       styles.dayCell,
                       {
                         backgroundColor: bgColor,
                         borderColor,
-                        borderWidth: isToday || status !== 'future' || isSelected ? 1.5 : 0,
+                        borderWidth: isToday || isSelected ? borders.focus : 0,
                       },
                     ]}
                     accessibilityRole="button"
@@ -178,37 +228,82 @@ export default function CalendarScreen() {
                   >
                     <Text
                       style={[
-                        typography.bodyMd,
+                        typography.metricSm,
                         {
                           color: textColor,
-                          fontWeight: isToday || isSelected ? '700' : '600',
+                          fontWeight: isToday || isSelected ? '800' : '600',
                         },
                       ]}
                     >
                       {cell.day}
                     </Text>
-                  </Pressable>
+
+                    {/* Micro status dot/dash */}
+                    <View style={styles.indicatorSlot}>
+                      {status === 'completed' && (
+                        <View
+                          style={[
+                            styles.cellDot,
+                            {
+                              backgroundColor: isSelected
+                                ? themeColors.primaryContrast
+                                : themeColors.success,
+                            },
+                          ]}
+                        />
+                      )}
+                      {status === 'missed' && (
+                        <View
+                          style={[
+                            styles.cellDot,
+                            {
+                              backgroundColor: isSelected
+                                ? themeColors.primaryContrast
+                                : themeColors.danger,
+                            },
+                          ]}
+                        />
+                      )}
+                      {status === 'rest' && (
+                        <View
+                          style={[
+                            styles.cellDash,
+                            {
+                              backgroundColor: isSelected
+                                ? themeColors.primaryContrast
+                                : themeColors.restDay,
+                            },
+                          ]}
+                        />
+                      )}
+                    </View>
+                  </MotionPressable>
                 </View>
               );
             })}
           </View>
 
-          {/* Legend */}
-          <View style={styles.legendRow}>
+          {/* Hairline + Legend */}
+          <View
+            style={[
+              styles.legendRow,
+              { borderTopColor: themeColors.borderSubtle },
+            ]}
+          >
             <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: themeColors.success }]} />
+              <View style={[styles.cellDot, { backgroundColor: themeColors.success }]} />
               <Text style={[typography.caption, { color: themeColors.textSecondary }]}>
                 Concluído
               </Text>
             </View>
             <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: themeColors.restDay }]} />
+              <View style={[styles.cellDash, { backgroundColor: themeColors.restDay }]} />
               <Text style={[typography.caption, { color: themeColors.textSecondary }]}>
                 Descanso
               </Text>
             </View>
             <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: themeColors.danger }]} />
+              <View style={[styles.cellDot, { backgroundColor: themeColors.danger }]} />
               <Text style={[typography.caption, { color: themeColors.textSecondary }]}>
                 Não realizado
               </Text>
@@ -217,29 +312,44 @@ export default function CalendarScreen() {
         </View>
 
         {/* Selected Date Details */}
-        <View style={[styles.detailCard, { backgroundColor: themeColors.surface }]}>
+        <View
+          style={[
+            styles.detailCard,
+            cardElevation,
+            {
+              backgroundColor: themeColors.surface,
+              borderColor: themeColors.borderSubtle,
+            },
+          ]}
+        >
           <View style={styles.detailHeader}>
-            <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
-              {getWeekdayNamePT(selectedDow)} • {selectedDateKey.split('-').reverse().join('/')}
-            </Text>
+            <View>
+              <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
+                {getWeekdayNamePT(selectedDow)}
+              </Text>
+              <Text style={[typography.metricMd, { color: themeColors.textPrimary }]}>
+                {selectedDateKey.split('-').reverse().join('/')}
+              </Text>
+            </View>
+
             <View
               style={[
                 styles.statusBadge,
                 {
                   backgroundColor:
                     selectedStatus === 'completed'
-                      ? themeColors.success + '24'
+                      ? themeColors.successSoft
                       : selectedStatus === 'rest'
-                      ? themeColors.restDay + '24'
+                      ? themeColors.restDaySoft
                       : selectedStatus === 'missed'
-                      ? themeColors.danger + '24'
+                      ? themeColors.dangerSoft
                       : themeColors.surfaceElevated,
                 },
               ]}
             >
               <Text
                 style={[
-                  typography.labelSm,
+                  typography.kicker,
                   {
                     color:
                       selectedStatus === 'completed'
@@ -254,36 +364,29 @@ export default function CalendarScreen() {
               >
                 {selectedStatus === 'completed'
                   ? selectedEntry?.status === 'partial'
-                    ? 'PARCIAL'
-                    : 'CONCLUÍDO'
+                    ? 'Parcial'
+                    : 'Concluído'
                   : selectedStatus === 'rest'
-                  ? 'DESCANSO'
+                  ? 'Descanso'
                   : selectedStatus === 'missed'
-                  ? 'NÃO REALIZADO'
-                  : 'PROGRAMADO'}
+                  ? 'Não realizado'
+                  : 'Programado'}
               </Text>
             </View>
           </View>
 
           {selectedEntry ? (
-            <View style={{ gap: spacing.xs }}>
-              <Text style={[typography.bodyLg, { color: themeColors.textPrimary, fontWeight: '600' }]}>
-                {selectedEntry.title}
-              </Text>
-              <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
-                Grupos: {selectedEntry.muscleGroups.join(', ')} • Duração:{' '}
-                {formatDurationReadable(selectedEntry.durationSec)}
-              </Text>
-              <View style={styles.exerciseList}>
-                {selectedEntry.exercises.map((ex, idx) => (
-                  <Text
-                    key={`${ex.exerciseId}-${idx}`}
-                    style={[typography.bodyMd, { color: themeColors.textPrimary }]}
-                  >
-                    • {ex.exerciseName}: {ex.setsCompleted}/{ex.setsTotal} séries
-                  </Text>
-                ))}
+            <View style={{ gap: spacing.sm }}>
+              <View style={{ gap: 2 }}>
+                <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
+                  {selectedEntry.title}
+                </Text>
+                <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
+                  {selectedEntry.muscleGroups.join(' · ')} ·{' '}
+                  {formatDurationReadable(selectedEntry.durationSec)}
+                </Text>
               </View>
+              <IndexedExerciseList items={selectedLedgerItems} />
             </View>
           ) : selectedStatus === 'rest' ? (
             <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
@@ -291,13 +394,12 @@ export default function CalendarScreen() {
             </Text>
           ) : selectedDayPlan && !selectedDayPlan.isRest ? (
             <View style={{ gap: 4 }}>
-              <Text style={[typography.bodyLg, { color: themeColors.textPrimary, fontWeight: '600' }]}>
+              <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
                 {selectedDayPlan.title}
               </Text>
               <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
-                Grupos: {selectedDayPlan.muscleGroups.join(', ')} •{' '}
-                {selectedDayPlan.exercises.length} exercícios (~{selectedDayPlan.estimatedMinutes}{' '}
-                min)
+                {selectedDayPlan.muscleGroups.join(' · ')} · {selectedDayPlan.exercises.length}{' '}
+                exercícios (~{selectedDayPlan.estimatedMinutes} min)
               </Text>
               {selectedStatus === 'missed' && (
                 <Text style={[typography.bodyMd, { color: themeColors.danger, marginTop: 4 }]}>
@@ -322,9 +424,16 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.md,
     paddingBottom: spacing.xxl,
+    maxWidth: 640,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  headerBlock: {
+    gap: 2,
   },
   calendarCard: {
-    borderRadius: radii.lg,
+    borderRadius: radii.xl,
+    borderWidth: borders.thin,
     padding: spacing.md,
     gap: spacing.sm,
   },
@@ -334,13 +443,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   navBtn: {
-    minWidth: 48,
-    minHeight: 48,
+    width: 44,
+    height: 44,
+    borderWidth: borders.thin,
     alignItems: 'center',
     justifyContent: 'center',
   },
   weekHeaderRow: {
     flexDirection: 'row',
+    marginTop: spacing.xxs,
   },
   headerCell: {
     width: '14.285%',
@@ -358,32 +469,44 @@ const styles = StyleSheet.create({
   },
   dayCell: {
     width: 42,
-    height: 42,
-    borderRadius: radii.sm,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 3,
+  },
+  indicatorSlot: {
+    height: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cellDot: {
+    width: 5,
+    height: 5,
+    borderRadius: radii.pill,
+  },
+  cellDash: {
+    width: 7,
+    height: 2,
+    borderRadius: radii.pill,
   },
   legendRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     flexWrap: 'wrap',
     gap: spacing.md,
-    paddingTop: spacing.xs,
+    paddingTop: spacing.sm,
+    borderTopWidth: borders.hairline,
   },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  legendDot: {
-    width: 10,
-    height: 10,
-    borderRadius: radii.pill,
-  },
   detailCard: {
-    borderRadius: radii.lg,
-    padding: spacing.md,
-    gap: spacing.sm,
+    borderRadius: radii.xl,
+    borderWidth: borders.thin,
+    padding: spacing.lg,
+    gap: spacing.md,
   },
   detailHeader: {
     flexDirection: 'row',
@@ -394,11 +517,7 @@ const styles = StyleSheet.create({
   },
   statusBadge: {
     paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: radii.pill,
-  },
-  exerciseList: {
-    gap: 4,
-    marginTop: 4,
   },
 });

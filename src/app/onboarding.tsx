@@ -25,9 +25,9 @@ export default function OnboardingScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: themeColors.background }]}>
       <View style={styles.header}>
-        <Text style={[typography.labelSm, { color: themeColors.primary }]}>ANONYGYM</Text>
+        <Text style={[typography.kicker, { color: themeColors.primary }]}>ANONYGYM</Text>
         <Text
-          style={[typography.displaySm, { color: themeColors.textPrimary }]}
+          style={[typography.displayLg, { color: themeColors.textPrimary }]}
           accessibilityRole="header"
         >
           Monte seu plano semanal
