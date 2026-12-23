@@ -20,7 +20,7 @@ import {
   validateCustomWorkoutDraft,
   VALIDATION_ERRORS,
 } from '../customWorkouts';
-import { getGreetingPT } from '../dateUtils';
+import { getTodayHeadingPT } from '../dateUtils';
 import { calculateCurrentStreak, getCalendarDayStatus } from '../statsAndCalendar';
 import { generateWeeklyPlan } from '../workoutGenerator';
 import { PlannedExercise, UserProfile, WorkoutHistoryEntry } from '../../types';
@@ -140,11 +140,14 @@ describe('customWorkouts domain service', () => {
     const sunday = new Date(2026, 10, 29, 10, 0, 0); // Sunday
     const wednesday = new Date(2026, 11, 2, 10, 0, 0); // Wednesday
 
-    expect(getGreetingPT(sunday, false, true).title).toBe('Domingo é dia de descanso');
-    expect(getGreetingPT(wednesday, false, true).title).toBe('Hoje é dia de descanso');
-    // When completed on a rest day, falls through to celebratory completed greeting
-    expect(getGreetingPT(wednesday, true, true).title).toBe('Bom dia! Bora treinar?');
-    expect(getGreetingPT(wednesday, true, true).subtitle).toContain('concluído');
+    expect(getTodayHeadingPT(sunday, false, true)).toEqual({
+      title: 'Domingo',
+      subtitle: '29 de novembro, dia de descanso',
+    });
+    expect(getTodayHeadingPT(wednesday).title).toBe('Quarta-feira');
+    expect(getTodayHeadingPT(wednesday).subtitle).toBe('2 de dezembro');
+    // A workout done on a rest day counts as done, not as rest
+    expect(getTodayHeadingPT(wednesday, true, true).subtitle).toBe('2 de dezembro, treino feito');
   });
 
   it('assigns custom workouts, app presets, and rest days, and syncs edits across assigned weekdays', () => {

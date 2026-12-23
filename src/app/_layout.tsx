@@ -1,9 +1,11 @@
 import React from 'react';
 import { View } from 'react-native';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider, useUiFeedback } from '../context/AppContext';
+import { fontAssets, fonts } from '../theme/tokens';
 
 const RootNavigator = () => {
   const { theme, themeColors } = useUiFeedback();
@@ -15,7 +17,7 @@ const RootNavigator = () => {
         screenOptions={{
           headerStyle: { backgroundColor: themeColors.background },
           headerTintColor: themeColors.textPrimary,
-          headerTitleStyle: { fontWeight: '800' },
+          headerTitleStyle: { fontFamily: fonts.semibold, fontSize: 18 },
           headerShadowVisible: false,
           contentStyle: { backgroundColor: themeColors.background },
         }}
@@ -24,7 +26,7 @@ const RootNavigator = () => {
         <Stack.Screen
           name="onboarding"
           options={{
-            title: 'Configuração Inicial',
+            title: 'Configuração inicial',
             headerShown: false,
             gestureEnabled: false,
           }}
@@ -33,7 +35,7 @@ const RootNavigator = () => {
         <Stack.Screen
           name="workout"
           options={{
-            title: 'Execução do Treino',
+            title: 'Execução do treino',
             headerShown: false,
             gestureEnabled: false,
           }}
@@ -41,7 +43,7 @@ const RootNavigator = () => {
         <Stack.Screen
           name="summary"
           options={{
-            title: 'Treino Concluído',
+            title: 'Treino concluído',
             headerShown: false,
             gestureEnabled: false,
           }}
@@ -49,25 +51,25 @@ const RootNavigator = () => {
         <Stack.Screen
           name="library"
           options={{
-            title: 'Biblioteca de Exercícios',
+            title: 'Biblioteca de exercícios',
           }}
         />
         <Stack.Screen
           name="my-workouts"
           options={{
-            title: 'Treinos e Semana',
+            title: 'Treinos e semana',
           }}
         />
         <Stack.Screen
           name="workout-editor"
           options={{
-            title: 'Criar Treino',
+            title: 'Criar treino',
           }}
         />
         <Stack.Screen
           name="edit-profile"
           options={{
-            title: 'Editar Perfil e Treino',
+            title: 'Editar perfil',
           }}
         />
       </Stack>
@@ -76,6 +78,10 @@ const RootNavigator = () => {
 };
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts(fontAssets);
+  // If a font fails to load the app still opens, with the system typeface.
+  if (!fontsLoaded && !fontError) return null;
+
   return (
     <SafeAreaProvider>
       <AppProvider>

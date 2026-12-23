@@ -23,7 +23,7 @@ import {
   getWeekStartDateKey,
   toLocalDateKey,
 } from '../services/dateUtils';
-import { borders, radii, spacing, typography } from '../theme/tokens';
+import { borders, fonts, radii, spacing, typography } from '../theme/tokens';
 import { DayPlan } from '../types';
 import { MotionPressable } from './MotionPressable';
 
@@ -138,9 +138,6 @@ export const ChooseWorkoutModal: React.FC<Props> = ({
 
           <View style={styles.header}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[typography.kicker, { color: themeColors.primary }]}>
-                Rotina e personalizados
-              </Text>
               <Text
                 ref={titleRef}
                 style={[typography.titleLg, { color: themeColors.textPrimary }]}
@@ -182,7 +179,7 @@ export const ChooseWorkoutModal: React.FC<Props> = ({
                     { color: themeColors.textSecondary, textAlign: 'center' },
                   ]}
                 >
-                  Todos os dias estão como descanso e você ainda não criou treinos personalizados.
+                  Todos os dias estão como descanso e você ainda não criou treinos personalizados
                 </Text>
               </View>
             ) : (
@@ -203,24 +200,18 @@ export const ChooseWorkoutModal: React.FC<Props> = ({
                       const isCustom = getDayPlanSource(day) === 'custom';
 
                       let badgeText: string | null = null;
-                      let badgeColor = themeColors.primary;
-                      let badgeBg = themeColors.primarySoft;
+                      let badgeColor = themeColors.textMuted;
                       if (isActive) {
                         badgeText = 'Em andamento';
-                        badgeColor = themeColors.warning;
-                        badgeBg = themeColors.warningSoft;
+                        badgeColor = themeColors.primary;
                       } else if (isToday) {
                         badgeText = 'Hoje';
                         badgeColor = themeColors.primary;
-                        badgeBg = themeColors.primarySoft;
                       } else if (weekState?.completed) {
                         badgeText = 'Concluído';
                         badgeColor = themeColors.success;
-                        badgeBg = themeColors.successSoft;
                       } else if (weekState?.missed) {
-                        badgeText = 'Pendente';
-                        badgeColor = themeColors.danger;
-                        badgeBg = themeColors.dangerSoft;
+                        badgeText = 'Não realizado';
                       }
 
                       return (
@@ -253,7 +244,7 @@ export const ChooseWorkoutModal: React.FC<Props> = ({
                           <View style={styles.cardContent}>
                             <View style={styles.cardTopRow}>
                               <Text
-                                style={[typography.kicker, { color: themeColors.primary }]}
+                                style={[typography.kicker, { color: themeColors.textSecondary }]}
                                 numberOfLines={1}
                               >
                                 {getWeekdayNamePT(day.dayOfWeek)}
@@ -261,21 +252,12 @@ export const ChooseWorkoutModal: React.FC<Props> = ({
                               <View style={styles.badgesGroup}>
                                 {isCustom && (
                                   <View
-                                    style={[
-                                      styles.badge,
-                                      { backgroundColor: themeColors.primarySoft },
-                                    ]}
+                                    style={styles.badge}
                                   >
-                                    <Ionicons
-                                      name="sparkles-outline"
-                                      size={11}
-                                      color={themeColors.primary}
-                                      importantForAccessibility="no"
-                                    />
                                     <Text
                                       style={[
                                         typography.caption,
-                                        { color: themeColors.primary, fontWeight: '700' },
+                                        { color: themeColors.textSecondary, fontFamily: fonts.medium },
                                       ]}
                                     >
                                       Personalizado
@@ -283,11 +265,11 @@ export const ChooseWorkoutModal: React.FC<Props> = ({
                                   </View>
                                 )}
                                 {badgeText && (
-                                  <View style={[styles.badge, { backgroundColor: badgeBg }]}>
+                                  <View style={styles.badge}>
                                     <Text
                                       style={[
                                         typography.caption,
-                                        { color: badgeColor, fontWeight: '700' },
+                                        { color: badgeColor, fontFamily: fonts.medium },
                                       ]}
                                     >
                                       {badgeText}
@@ -308,20 +290,19 @@ export const ChooseWorkoutModal: React.FC<Props> = ({
                               style={[typography.metricSm, { color: themeColors.textSecondary }]}
                               numberOfLines={1}
                             >
-                              {day.muscleGroups.join(' · ')} — {day.exercises.length} ex · ~
-                              {day.estimatedMinutes} min
+                              {day.exercises.length} exercícios, {day.estimatedMinutes} min · {day.muscleGroups.join(', ')}
                             </Text>
                           </View>
 
                           <View
                             style={[
                               styles.playPill,
-                              { backgroundColor: themeColors.primarySoft },
+                              { backgroundColor: themeColors.surfaceElevated },
                             ]}
                             accessible={false}
                             importantForAccessibility="no-hide-descendants"
                           >
-                            <Ionicons name="play" size={16} color={themeColors.primary} />
+                            <Ionicons name="play" size={16} color={themeColors.textSecondary} />
                           </View>
                         </MotionPressable>
                       );
@@ -371,21 +352,12 @@ export const ChooseWorkoutModal: React.FC<Props> = ({
                           <View style={styles.cardContent}>
                             <View style={styles.cardTopRow}>
                               <View
-                                style={[
-                                  styles.badge,
-                                  { backgroundColor: themeColors.primarySoft },
-                                ]}
+                                style={styles.badge}
                               >
-                                <Ionicons
-                                  name="sparkles-outline"
-                                  size={11}
-                                  color={themeColors.primary}
-                                  importantForAccessibility="no"
-                                />
                                 <Text
                                   style={[
                                     typography.caption,
-                                    { color: themeColors.primary, fontWeight: '700' },
+                                    { color: themeColors.textSecondary, fontFamily: fonts.medium },
                                   ]}
                                 >
                                   Personalizado
@@ -393,15 +365,12 @@ export const ChooseWorkoutModal: React.FC<Props> = ({
                               </View>
                               {isActive && (
                                 <View
-                                  style={[
-                                    styles.badge,
-                                    { backgroundColor: themeColors.warningSoft },
-                                  ]}
+                                  style={styles.badge}
                                 >
                                   <Text
                                     style={[
                                       typography.caption,
-                                      { color: themeColors.warning, fontWeight: '700' },
+                                      { color: themeColors.warning, fontFamily: fonts.medium },
                                     ]}
                                   >
                                     Em andamento
@@ -421,20 +390,19 @@ export const ChooseWorkoutModal: React.FC<Props> = ({
                               style={[typography.metricSm, { color: themeColors.textSecondary }]}
                               numberOfLines={1}
                             >
-                              {cw.muscleGroups.join(' · ')} — {cw.exercises.length} ex · ~
-                              {cw.estimatedMinutes} min
+                              {cw.exercises.length} exercícios, {cw.estimatedMinutes} min · {cw.muscleGroups.join(', ')}
                             </Text>
                           </View>
 
                           <View
                             style={[
                               styles.playPill,
-                              { backgroundColor: themeColors.primarySoft },
+                              { backgroundColor: themeColors.surfaceElevated },
                             ]}
                             accessible={false}
                             importantForAccessibility="no-hide-descendants"
                           >
-                            <Ionicons name="play" size={16} color={themeColors.primary} />
+                            <Ionicons name="play" size={16} color={themeColors.textSecondary} />
                           </View>
                         </MotionPressable>
                       );
@@ -463,10 +431,10 @@ export const ChooseWorkoutModal: React.FC<Props> = ({
                 <Ionicons
                   name="create-outline"
                   size={18}
-                  color={themeColors.primary}
+                  color={themeColors.textSecondary}
                   importantForAccessibility="no"
                 />
-                <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
                   Criar treino ou montar semana
                 </Text>
               </MotionPressable>
@@ -539,15 +507,12 @@ const styles = StyleSheet.create({
   badgesGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: spacing.xs,
-    paddingVertical: 2,
-    borderRadius: radii.pill,
   },
   playPill: {
     width: 36,
@@ -562,7 +527,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   manageBtn: {
-    minHeight: 50,
+    minHeight: 48,
     borderWidth: borders.focus,
     flexDirection: 'row',
     alignItems: 'center',

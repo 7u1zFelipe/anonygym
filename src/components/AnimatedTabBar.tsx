@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useUiFeedback } from '../context/AppContext';
-import { borders, motion, radii } from '../theme/tokens';
+import { borders, fonts, motion, radii } from '../theme/tokens';
 
 interface TabRouteMeta {
   title: string;
@@ -169,7 +169,7 @@ const AnimatedTabItem = React.memo<TabItemProps>(function AnimatedTabItem({
       <Text
         style={[
           styles.label,
-          { color: tintColor, fontWeight: isFocused ? '800' : '600' },
+          { color: tintColor, fontFamily: isFocused ? fonts.semibold : fonts.medium },
         ]}
         numberOfLines={1}
       >
@@ -213,7 +213,7 @@ export const AnimatedTabBar: React.FC<AnimatedTabBarProps> = ({
       style={[
         styles.bar,
         {
-          backgroundColor: themeColors.surface,
+          backgroundColor: themeColors.background,
           borderTopColor: themeColors.borderSubtle,
           paddingBottom: bottomPad,
           height: 60 + bottomPad,
@@ -272,9 +272,9 @@ export const AnimatedTabBar: React.FC<AnimatedTabBarProps> = ({
             isFocused={isFocused}
             index={index}
             total={state.routes.length}
-            activeTint={themeColors.primary}
+            activeTint={themeColors.textPrimary}
             inactiveTint={themeColors.textMuted}
-            pillBg={themeColors.primarySoft}
+            pillBg={themeColors.surfaceElevated}
             rippleColor={themeColors.primarySoft}
             reduceMotionEnabled={reduceMotionEnabled}
             onPress={handlePress}
@@ -290,14 +290,14 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     borderTopWidth: borders.thin,
-    paddingTop: 6,
+    paddingTop: 8,
   },
   tabButton: {
     flex: 1,
     minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    gap: 4,
   },
   tabPressed: {
     opacity: 0.84,
@@ -309,11 +309,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pillBg: {
-    borderRadius: radii.pill,
+    borderRadius: radii.md,
   },
   label: {
-    fontSize: 11,
-    letterSpacing: 0.3,
-    lineHeight: 14,
+    fontSize: 12,
+    lineHeight: 16,
   },
 });

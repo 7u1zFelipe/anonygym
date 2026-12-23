@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppState,
   AppStateStatus,
@@ -8,18 +8,19 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
-import Svg, { Circle, G, Line, Path, Polygon, Rect } from 'react-native-svg';
+import Svg, { Ellipse, G, Line, Path, Polygon, Rect } from 'react-native-svg';
 import { useUiFeedback } from '../context/AppContext';
+import { getExerciseAnimation, sampleExercisePose } from '../services/exerciseAnimations';
 import {
-  DynamicEquipment,
-  ExerciseAnimationSpec,
-  getExerciseAnimation,
-  JointPose,
-  MuscleHighlight,
-  Point,
-  sampleExercisePose,
-} from '../services/exerciseAnimations';
+  buildFigure,
+  buildMotionTrace,
+  cameraFrame,
+  FigurePalette,
+  FigureShape,
+  groundShadow,
+} from '../services/figureGeometry';
 import { borders, radii, spacing, typography } from '../theme/tokens';
+import { ThemeMode } from '../types';
 import { MotionPressable } from './MotionPressable';
 
 interface Props {
@@ -28,6 +29,8 @@ interface Props {
   size?: number;
   paused?: boolean;
   accessibilityLabel?: string;
+  /** Hides the written cue when the screen already explains the exercise. */
+  showCaption?: boolean;
 }
 
 const FRAME_INTERVAL_MS = 13; // Locks 60Hz cleanly, caps 120Hz at 60fps, and avoids 144Hz (13.89ms) judder
@@ -76,387 +79,63 @@ const StaticMotionArrow: React.FC<{
   );
 };
 
-function midPoint(a: Point, b: Point, weight = 0.5): Point {
-  return [a[0] + (b[0] - a[0]) * weight, a[1] + (b[1] - a[1]) * weight];
-}
-
-interface FigureProps {
-  spec: ExerciseAnimationSpec;
-  pose: JointPose;
-  bodyColor: string;
-  targetColor: string;
-  equipColor: string;
-  isGhost?: boolean;
-}
-
-const ArticulatedFigure: React.FC<FigureProps> = ({
-  spec,
-  pose,
-  bodyColor,
-  targetColor,
-  equipColor,
-  isGhost = false,
-}) => {
-  const isFront = spec.view === 'front' || spec.view === 'top';
-  const pulseOpacity = isGhost ? 0.25 : 0.72 + pose.musclePulse * 0.28;
-  const backLimbOpacity = isGhost ? 1 : isFront ? 1 : 0.52;
-
-  const isHighlighted = (part: MuscleHighlight | MuscleHighlight[]): boolean => {
-    if (isGhost) return false;
-    return Array.isArray(part)
-      ? part.includes(spec.highlight)
-      : spec.highlight === part;
-  };
-
-  const upperArmColor = isHighlighted(['triceps', 'biceps', 'shoulders', 'cardio'])
-    ? targetColor
-    : bodyColor;
-  const foreArmColor = isHighlighted(['triceps', 'biceps', 'cardio'])
-    ? targetColor
-    : bodyColor;
-  const thighColor = isHighlighted(['quads', 'glutes', 'cardio'])
-    ? targetColor
-    : bodyColor;
-  const shinColor = isHighlighted(['quads', 'cardio']) ? targetColor : bodyColor;
-
-  const torsoShoulderCenter = midPoint(pose.shoulderL, pose.shoulderR);
-  const torsoHipCenter = midPoint(pose.hipL, pose.hipR);
-  const chestPoint = midPoint(torsoShoulderCenter, torsoHipCenter, 0.28);
-  const corePoint = midPoint(torsoShoulderCenter, torsoHipCenter, 0.65);
-
-  const renderDynamicEquipment = (equipment: DynamicEquipment) => {
-    if (isGhost || equipment === 'none') return null;
-
-    if (equipment === 'dumbbells') {
-      const renderDumbbell = (p: Point) => (
-        <G>
-          <Rect
-            x={p[0] - 8}
-            y={p[1] - 3.5}
-            width={16}
-            height={7}
-            rx={2.5}
-            fill={equipColor}
-          />
-          <Rect
-            x={p[0] - 9.5}
-            y={p[1] - 5}
-            width={4}
-            height={10}
-            rx={1.5}
-            fill={equipColor}
-          />
-          <Rect
-            x={p[0] + 5.5}
-            y={p[1] - 5}
-            width={4}
-            height={10}
-            rx={1.5}
-            fill={equipColor}
-          />
-        </G>
-      );
-      return (
-        <G>
-          {renderDumbbell(pose.wristL)}
-          {isFront && renderDumbbell(pose.wristR)}
-        </G>
-      );
-    }
-
-    if (equipment === 'dumbbell_single') {
-      const p = pose.wristL;
-      return (
-        <G>
-          <Rect
-            x={p[0] - 5}
-            y={p[1] - 8}
-            width={10}
-            height={16}
-            rx={3}
-            fill={equipColor}
-          />
-          <Rect
-            x={p[0] - 7}
-            y={p[1] - 9}
-            width={14}
-            height={4}
-            rx={1.5}
-            fill={equipColor}
-          />
-          <Rect
-            x={p[0] - 7}
-            y={p[1] + 5}
-            width={14}
-            height={4}
-            rx={1.5}
-            fill={equipColor}
-          />
-        </G>
-      );
-    }
-
-    if (equipment === 'backpack') {
-      const p = pose.wristL;
-      return (
-        <Rect
-          x={p[0] - 7}
-          y={p[1] - 2}
-          width={14}
-          height={15}
-          rx={4}
-          fill={equipColor}
-          fillOpacity={0.85}
-        />
-      );
-    }
-
-    if (equipment === 'band_feet') {
-      return (
-        <G>
-          <Line
-            x1={pose.ankleL[0]}
-            y1={pose.ankleL[1]}
-            x2={pose.wristL[0]}
-            y2={pose.wristL[1]}
-            stroke={targetColor}
-            strokeWidth={2.5}
-            strokeLinecap="round"
-            strokeOpacity={0.85}
-          />
-          {isFront && (
-            <Line
-              x1={pose.ankleR[0]}
-              y1={pose.ankleR[1]}
-              x2={pose.wristR[0]}
-              y2={pose.wristR[1]}
-              stroke={targetColor}
-              strokeWidth={2.5}
-              strokeLinecap="round"
-              strokeOpacity={0.85}
-            />
-          )}
-        </G>
-      );
-    }
-
-    if (equipment === 'band_seated') {
-      return (
-        <Line
-          x1={pose.ankleL[0]}
-          y1={pose.ankleL[1] - 2}
-          x2={pose.wristL[0]}
-          y2={pose.wristL[1]}
-          stroke={targetColor}
-          strokeWidth={3}
-          strokeLinecap="round"
-          strokeOpacity={0.9}
-        />
-      );
-    }
-
-    if (equipment === 'band_chest') {
-      return (
-        <Path
-          d={`M ${pose.wristL[0]} ${pose.wristL[1]} Q 100 28 ${pose.wristR[0]} ${pose.wristR[1]}`}
-          stroke={targetColor}
-          strokeWidth={3}
-          fill="none"
-          strokeLinecap="round"
-          strokeOpacity={0.85}
-        />
-      );
-    }
-
-    return null;
-  };
-
-  return (
-    <G opacity={isGhost ? 0.24 : 1}>
-      {/* Back Arm & Back Leg (rendered first for anatomical depth in side view) */}
-      <G opacity={backLimbOpacity}>
-        <Line
-          x1={pose.hipR[0]}
-          y1={pose.hipR[1]}
-          x2={pose.kneeR[0]}
-          y2={pose.kneeR[1]}
-          stroke={isFront ? thighColor : bodyColor}
-          strokeWidth={8}
-          strokeLinecap="round"
-        />
-        <Line
-          x1={pose.kneeR[0]}
-          y1={pose.kneeR[1]}
-          x2={pose.ankleR[0]}
-          y2={pose.ankleR[1]}
-          stroke={isFront ? shinColor : bodyColor}
-          strokeWidth={6.5}
-          strokeLinecap="round"
-        />
-        <Line
-          x1={pose.shoulderR[0]}
-          y1={pose.shoulderR[1]}
-          x2={pose.elbowR[0]}
-          y2={pose.elbowR[1]}
-          stroke={isFront ? upperArmColor : bodyColor}
-          strokeWidth={6}
-          strokeLinecap="round"
-        />
-        <Line
-          x1={pose.elbowR[0]}
-          y1={pose.elbowR[1]}
-          x2={pose.wristR[0]}
-          y2={pose.wristR[1]}
-          stroke={isFront ? foreArmColor : bodyColor}
-          strokeWidth={5.5}
-          strokeLinecap="round"
-        />
-      </G>
-
-      {/* Torso */}
-      {isFront ? (
-        <Path
-          d={`M ${pose.shoulderL[0]} ${pose.shoulderL[1]} L ${pose.shoulderR[0]} ${pose.shoulderR[1]} L ${pose.hipR[0]} ${pose.hipR[1]} L ${pose.hipL[0]} ${pose.hipL[1]} Z`}
-          fill={isHighlighted('back') ? targetColor : bodyColor}
-          fillOpacity={isHighlighted('back') ? pulseOpacity : 1}
-          stroke={isHighlighted('back') ? targetColor : bodyColor}
-          strokeOpacity={isHighlighted('back') ? pulseOpacity : 1}
-          strokeWidth={4}
-          strokeLinejoin="round"
-        />
-      ) : (
-        <Line
-          x1={torsoShoulderCenter[0]}
-          y1={torsoShoulderCenter[1]}
-          x2={torsoHipCenter[0]}
-          y2={torsoHipCenter[1]}
-          stroke={bodyColor}
-          strokeWidth={13}
-          strokeLinecap="round"
-        />
-      )}
-
-      {/* Targeted Muscle Overlay (tracks torso/joints smoothly) */}
-      {!isGhost && spec.highlight === 'chest' && (
-        <Circle
-          cx={chestPoint[0]}
-          cy={chestPoint[1]}
-          r={isFront ? 8.5 : 6.5}
-          fill={targetColor}
-          fillOpacity={pulseOpacity}
-        />
-      )}
-      {!isGhost && spec.highlight === 'core' && (
-        <Line
-          x1={chestPoint[0]}
-          y1={chestPoint[1]}
-          x2={corePoint[0]}
-          y2={corePoint[1]}
-          stroke={targetColor}
-          strokeWidth={10}
-          strokeLinecap="round"
-          strokeOpacity={pulseOpacity}
-        />
-      )}
-      {!isGhost && spec.highlight === 'obliques' && (
-        <Line
-          x1={pose.shoulderR[0]}
-          y1={pose.shoulderR[1]}
-          x2={pose.hipR[0]}
-          y2={pose.hipR[1]}
-          stroke={targetColor}
-          strokeWidth={7.5}
-          strokeLinecap="round"
-          strokeOpacity={pulseOpacity}
-        />
-      )}
-      {!isGhost && spec.highlight === 'back' && !isFront && (
-        <Line
-          x1={torsoShoulderCenter[0]}
-          y1={torsoShoulderCenter[1]}
-          x2={corePoint[0]}
-          y2={corePoint[1]}
-          stroke={targetColor}
-          strokeWidth={9.5}
-          strokeLinecap="round"
-          strokeOpacity={pulseOpacity}
-        />
-      )}
-      {!isGhost && spec.highlight === 'glutes' && (
-        <Circle
-          cx={pose.hipL[0]}
-          cy={pose.hipL[1]}
-          r={7.5}
-          fill={targetColor}
-          fillOpacity={pulseOpacity}
-        />
-      )}
-      {!isGhost && spec.highlight === 'shoulders' && (
-        <G fill={targetColor} fillOpacity={pulseOpacity}>
-          <Circle cx={pose.shoulderL[0]} cy={pose.shoulderL[1]} r={5.5} />
-          {isFront && <Circle cx={pose.shoulderR[0]} cy={pose.shoulderR[1]} r={5.5} />}
-        </G>
-      )}
-
-      {/* Head */}
-      <Circle cx={pose.head[0]} cy={pose.head[1]} r={7.5} fill={bodyColor} />
-
-      {/* Front Leg */}
-      <Line
-        x1={pose.hipL[0]}
-        y1={pose.hipL[1]}
-        x2={pose.kneeL[0]}
-        y2={pose.kneeL[1]}
-        stroke={thighColor}
-        strokeWidth={8.5}
-        strokeLinecap="round"
-        strokeOpacity={isHighlighted(['quads', 'glutes', 'cardio']) ? pulseOpacity : 1}
-      />
-      <Line
-        x1={pose.kneeL[0]}
-        y1={pose.kneeL[1]}
-        x2={pose.ankleL[0]}
-        y2={pose.ankleL[1]}
-        stroke={shinColor}
-        strokeWidth={6.5}
-        strokeLinecap="round"
-        strokeOpacity={isHighlighted(['quads', 'cardio']) ? pulseOpacity : 1}
-      />
-
-      {/* Front Arm */}
-      <Line
-        x1={pose.shoulderL[0]}
-        y1={pose.shoulderL[1]}
-        x2={pose.elbowL[0]}
-        y2={pose.elbowL[1]}
-        stroke={upperArmColor}
-        strokeWidth={6.5}
-        strokeLinecap="round"
-        strokeOpacity={isHighlighted(['triceps', 'biceps', 'shoulders', 'cardio']) ? pulseOpacity : 1}
-      />
-      <Line
-        x1={pose.elbowL[0]}
-        y1={pose.elbowL[1]}
-        x2={pose.wristL[0]}
-        y2={pose.wristL[1]}
-        stroke={foreArmColor}
-        strokeWidth={5.5}
-        strokeLinecap="round"
-        strokeOpacity={isHighlighted(['triceps', 'biceps', 'cardio']) ? pulseOpacity : 1}
-      />
-
-      {/* Dynamic Equipment attached to hands/feet */}
-      {renderDynamicEquipment(spec.equipment)}
-    </G>
-  );
+const FIGURE_PALETTES: Record<ThemeMode, Omit<FigurePalette, 'muscle'>> = {
+  dark: {
+    body: '#E2E0DA',
+    bodyShade: '#B4B2AC',
+    bodyFar: '#85837F',
+    hair: '#6B6660',
+    shorts: '#4C5059',
+    shortsFar: '#383B42',
+    shoe: '#8E939D',
+    shoeFar: '#5C6068',
+    iron: '#5D616A',
+    ironLight: '#A9ADB6',
+    band: '#E0893E',
+    bag: '#7A6248',
+    bagLight: '#B99A74',
+  },
+  light: {
+    body: '#6C6F76',
+    bodyShade: '#53565C',
+    bodyFar: '#A3A5AA',
+    hair: '#2B2A29',
+    shorts: '#2C2F35',
+    shortsFar: '#7C7F86',
+    shoe: '#1F2125',
+    shoeFar: '#888B91',
+    iron: '#34373D',
+    ironLight: '#8C9098',
+    band: '#C9641A',
+    bag: '#7A6248',
+    bagLight: '#C9AE8C',
+  },
 };
+
+const FigureShapes: React.FC<{ shapes: FigureShape[]; opacity?: number }> = ({ shapes, opacity = 1 }) => (
+  <G opacity={opacity}>
+    {shapes.map((shape) => (
+      <Path
+        key={shape.id}
+        d={shape.d}
+        fill={shape.fill ?? 'none'}
+        stroke={shape.stroke}
+        strokeWidth={shape.strokeWidth}
+        opacity={shape.opacity}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    ))}
+  </G>
+);
 
 export const ExerciseIllustration: React.FC<Props> = React.memo(function ExerciseIllustration({
   illustrationKey,
   exerciseName,
-  size = 190,
+  size = 260,
   paused = false,
   accessibilityLabel,
+  showCaption = true,
 }) {
   const { themeColors, theme, reduceMotionEnabled: reduceMotion } = useUiFeedback();
   const spec = getExerciseAnimation(illustrationKey);
@@ -545,7 +224,21 @@ export const ExerciseIllustration: React.FC<Props> = React.memo(function Exercis
     ? sampleExercisePose(illustrationKey, 0)
     : null;
 
-  const showLabel = size >= 120;
+  const palette = useMemo<FigurePalette>(
+    () => ({ ...FIGURE_PALETTES[theme], muscle: themeColors.primary }),
+    [theme, themeColors.primary]
+  );
+  const trace = useMemo(
+    () => buildMotionTrace(spec, (t) => sampleExercisePose(illustrationKey, t)),
+    [spec, illustrationKey]
+  );
+
+  const viewBox = useMemo(
+    () => cameraFrame(spec, (t) => sampleExercisePose(illustrationKey, t)),
+    [spec, illustrationKey]
+  );
+
+  const showLabel = size >= 120 && showCaption;
   const computedA11yLabel =
     accessibilityLabel ??
     (exerciseName
@@ -553,6 +246,7 @@ export const ExerciseIllustration: React.FC<Props> = React.memo(function Exercis
       : `Ilustração do exercício: ${spec.caption}`);
 
   const { scene } = spec;
+  const shadow = scene.floorY !== undefined ? groundShadow(activePose, scene.floorY) : null;
   const guideOpacity = spec.isIsometric
     ? 0.25 + activePose.musclePulse * 0.3
     : 0.4;
@@ -563,11 +257,7 @@ export const ExerciseIllustration: React.FC<Props> = React.memo(function Exercis
         styles.container,
         {
           minHeight: size,
-          backgroundColor:
-            theme === 'dark'
-              ? themeColors.background
-              : themeColors.surfaceElevated,
-          borderColor: themeColors.borderSubtle,
+          backgroundColor: themeColors.surfaceElevated,
         },
       ]}
     >
@@ -577,7 +267,7 @@ export const ExerciseIllustration: React.FC<Props> = React.memo(function Exercis
           <MotionPressable
             preset="iconAction"
             haptic="selection"
-            borderRadius={radii.pill}
+            borderRadius={radii.sm}
             onPress={handleTogglePause}
             hitSlop={PAUSE_HIT_SLOP}
             contentStyle={[
@@ -612,20 +302,26 @@ export const ExerciseIllustration: React.FC<Props> = React.memo(function Exercis
       >
         <Svg
           width="100%"
-          height={showLabel ? size - 44 : size - 16}
-          viewBox="0 0 200 120"
+          height={showLabel ? size - 44 : size}
+          viewBox={viewBox}
           importantForAccessibility="no-hide-descendants"
         >
-          {/* Scene Floor & Static Props */}
-          {scene.floorY !== undefined && (
-            <Line
-              x1={14}
-              y1={scene.floorY}
-              x2={186}
-              y2={scene.floorY}
-              stroke={themeColors.border}
-              strokeWidth={1.5}
-              strokeOpacity={0.6}
+          {/* The room: wall above, rubber floor below, both running past the frame */}
+          <Rect
+            x={-300}
+            y={-100}
+            width={800}
+            height={100 + (scene.floorY ?? 240)}
+            fill={themeColors.surfaceAccent}
+          />
+          {shadow && (
+            <Ellipse
+              cx={shadow.cx}
+              cy={(scene.floorY ?? 0) + 2.4}
+              rx={shadow.rx}
+              ry={2.4}
+              fill="#000000"
+              fillOpacity={shadow.opacity * (theme === 'dark' ? 0.42 : 0.16)}
             />
           )}
 
@@ -709,26 +405,25 @@ export const ExerciseIllustration: React.FC<Props> = React.memo(function Exercis
             />
           )}
 
-          {/* Ghost Start Pose ONLY when static (ReduceMotion or Paused) */}
-          {ghostPose && (
-            <ArticulatedFigure
-              spec={spec}
-              pose={ghostPose}
-              bodyColor={themeColors.textSecondary}
-              targetColor={themeColors.textSecondary}
-              equipColor={themeColors.textSecondary}
-              isGhost={true}
+          {/* The path the hands, feet or hips travel in one repetition */}
+          {trace && !isCompactStatic && (
+            <Path
+              d={trace}
+              stroke={themeColors.primary}
+              strokeOpacity={0.5}
+              strokeWidth={1.1}
+              strokeDasharray="0.1 3"
+              strokeLinecap="round"
+              fill="none"
             />
           )}
 
-          {/* Active Articulated Figure */}
-          <ArticulatedFigure
-            spec={spec}
-            pose={activePose}
-            bodyColor={themeColors.textPrimary}
-            targetColor={themeColors.primary}
-            equipColor={themeColors.textSecondary}
-          />
+          {/* Start position, shown only when the figure is still */}
+          {ghostPose && (
+            <FigureShapes shapes={buildFigure(spec, ghostPose, palette)} opacity={0.2} />
+          )}
+
+          <FigureShapes shapes={buildFigure(spec, activePose, palette)} />
 
           {/* Static Directional Arrow ONLY when static (ReduceMotion or Paused) */}
           {showStaticMode && scene.staticArrow && (
@@ -738,7 +433,7 @@ export const ExerciseIllustration: React.FC<Props> = React.memo(function Exercis
               x2={scene.staticArrow.x2}
               y2={scene.staticArrow.y2}
               curved={scene.staticArrow.curved}
-              color={themeColors.primary}
+              color={themeColors.textSecondary}
             />
           )}
         </Svg>
@@ -760,11 +455,8 @@ const styles = StyleSheet.create({
   container: {
     width: '100%',
     borderRadius: radii.lg,
-    borderWidth: borders.thin,
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
+    justifyContent: 'flex-start',
     overflow: 'hidden',
     position: 'relative',
   },
@@ -786,8 +478,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   phaseText: {
-    marginTop: spacing.xxs,
+    minHeight: 44,
+    paddingVertical: spacing.xxs,
     textAlign: 'center',
-    paddingHorizontal: spacing.xs,
+    textAlignVertical: 'center',
+    paddingHorizontal: spacing.md,
   },
 });

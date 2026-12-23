@@ -10,7 +10,7 @@ export default function IndexGate() {
   if (!isHydrated) {
     return (
       <View style={[styles.container, { backgroundColor: themeColors.background }]}>
-        <ActivityIndicator size="large" color={themeColors.primary} />
+        <ActivityIndicator size="large" color={themeColors.textSecondary} />
         <Text style={[typography.bodyMd, { color: themeColors.textSecondary, marginTop: spacing.md }]}>
           Carregando AnonyGym...
         </Text>

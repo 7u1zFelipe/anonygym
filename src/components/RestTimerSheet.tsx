@@ -3,7 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp, useRestTimer } from '../context/AppContext';
 import { formatMMSS } from '../services/restTimer';
-import { borders, elevation, radii, spacing, typography } from '../theme/tokens';
+import { borders, elevation, fonts, radii, spacing, typography } from '../theme/tokens';
+import { ProgressFill } from './Motion';
 import { MotionPressable } from './MotionPressable';
 
 interface RestTimerSheetProps {
@@ -48,12 +49,6 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
     ? themeColors.warning
     : themeColors.primary;
 
-  const consoleBorderColor = isFinished
-    ? themeColors.success
-    : isRunning
-    ? accentColor
-    : themeColors.borderSubtle;
-
   return (
     <View
       style={[
@@ -61,7 +56,7 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
         settings.theme === 'light' ? elevation.md : elevation.none,
         {
           backgroundColor: themeColors.surface,
-          borderColor: consoleBorderColor,
+          borderColor: themeColors.borderSubtle,
         },
       ]}
     >
@@ -93,14 +88,13 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             contentStyle={[
               styles.notifBadge,
-              { backgroundColor: themeColors.warningSoft },
             ]}
             accessibilityRole="button"
             accessibilityLabel="Ativar notificações para alerta em segundo plano"
           >
-            <Ionicons name="notifications-off-outline" size={13} color={themeColors.warning} />
-            <Text style={[typography.caption, { color: themeColors.warning, fontWeight: '700' }]}>
-              Alerta 2º plano
+            <Ionicons name="notifications-off-outline" size={16} color={themeColors.textSecondary} />
+            <Text style={[typography.caption, { color: themeColors.textSecondary, fontFamily: fonts.medium }]}>
+              Ativar alerta
             </Text>
           </MotionPressable>
         )}
@@ -108,18 +102,16 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
 
       {/* Progress Bar */}
       <View
-        style={[styles.progressTrack, { backgroundColor: themeColors.surfaceElevated }]}
         accessibilityRole="progressbar"
         accessibilityValue={{ min: 0, max: targetTotal, now: restRemainingSec }}
       >
-        <View
-          style={[
-            styles.progressFill,
-            {
-              width: `${Math.round(progressRatio * 100)}%`,
-              backgroundColor: accentColor,
-            },
-          ]}
+        <ProgressFill
+          ratio={progressRatio}
+          color={isIdle ? themeColors.border : accentColor}
+          trackColor={themeColors.surfaceElevated}
+          height={8}
+          durationMs={isRunning ? 1000 : undefined}
+          linear={isRunning}
         />
       </View>
 
@@ -140,10 +132,10 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
           <Text
             style={[
               typography.bodyMd,
-              { color: themeColors.success, fontWeight: '600', marginTop: 2 },
+              { color: themeColors.success, fontFamily: fonts.medium, marginTop: 2 },
             ]}
           >
-            Bora para a próxima série!
+            Hora da próxima série
           </Text>
         )}
       </View>
@@ -168,7 +160,6 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
           <Text
             style={[
               typography.labelLg,
-              styles.uppercase,
               { color: themeColors.primaryContrast },
             ]}
           >
@@ -184,7 +175,7 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
             preset="chip"
             sound="click"
             haptic="selection"
-            borderRadius={radii.pill}
+            borderRadius={radii.sm}
             onPress={() => startRest(recommendedRestSec, exerciseName)}
             style={styles.suggestedWrap}
             contentStyle={[
@@ -197,14 +188,37 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
             accessibilityRole="button"
             accessibilityLabel={`Usar descanso sugerido para este exercício: ${recommendedRestSec} segundos`}
           >
-            <Ionicons name="sparkles-outline" size={13} color={themeColors.primary} />
-            <Text style={[typography.caption, { color: themeColors.textSecondary, fontWeight: '600' }]}>
+            <Text style={[typography.caption, { color: themeColors.textSecondary, fontFamily: fonts.medium }]}>
               Sugerido para este exercício: {formatMMSS(recommendedRestSec)}
             </Text>
           </MotionPressable>
         )}
 
-      {/* Controls Row: -15s | Pausar/Retomar | +15s | Reiniciar | Pular */}
+      {(isRunning || isPaused) && (
+        <MotionPressable
+          preset="primaryCta"
+          sound="click"
+          onPress={isRunning ? pauseRest : resumeRest}
+          rippleColor={themeColors.primaryContrast + '2E'}
+          contentStyle={[
+            styles.primaryBtn,
+            { backgroundColor: themeColors.primary },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={isRunning ? 'Pausar descanso' : 'Retomar descanso'}
+        >
+          <Ionicons
+            name={isRunning ? 'pause' : 'play'}
+            size={18}
+            color={themeColors.primaryContrast}
+          />
+          <Text style={[typography.labelLg, { color: themeColors.primaryContrast }]}>
+            {isRunning ? 'Pausar' : 'Retomar'}
+          </Text>
+        </MotionPressable>
+      )}
+
+      {/* Controls row: -15s | +15s | Reiniciar | Pular */}
       <View style={styles.controlsRow}>
         <MotionPressable
           preset="iconAction"
@@ -223,30 +237,6 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
         >
           <Text style={[typography.metricSm, { color: themeColors.textPrimary }]}>-15s</Text>
         </MotionPressable>
-
-        {(isRunning || isPaused) && (
-          <MotionPressable
-            preset="primaryCta"
-            sound="click"
-            onPress={isRunning ? pauseRest : resumeRest}
-            rippleColor={themeColors.primaryContrast + '2E'}
-            contentStyle={[
-              styles.controlBtnWide,
-              { backgroundColor: themeColors.primary },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel={isRunning ? 'Pausar descanso' : 'Retomar descanso'}
-          >
-            <Ionicons
-              name={isRunning ? 'pause' : 'play'}
-              size={18}
-              color={themeColors.primaryContrast}
-            />
-            <Text style={[typography.labelSm, { color: themeColors.primaryContrast }]}>
-              {isRunning ? 'Pausar' : 'Retomar'}
-            </Text>
-          </MotionPressable>
-        )}
 
         <MotionPressable
           preset="iconAction"
@@ -308,7 +298,7 @@ export const RestTimerSheet: React.FC<RestTimerSheetProps> = ({
 const styles = StyleSheet.create({
   container: {
     borderRadius: radii.xl,
-    borderWidth: borders.focus,
+    borderWidth: borders.thin,
     padding: spacing.lg,
     gap: spacing.sm,
   },
@@ -332,18 +322,9 @@ const styles = StyleSheet.create({
   notifBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
     paddingHorizontal: spacing.xs,
     paddingVertical: 4,
-    borderRadius: radii.pill,
-  },
-  progressTrack: {
-    height: 6,
-    borderRadius: radii.pill,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
     borderRadius: radii.pill,
   },
   displayRow: {
@@ -358,9 +339,6 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     paddingHorizontal: spacing.md,
   },
-  uppercase: {
-    textTransform: 'uppercase',
-  },
   suggestedWrap: {
     alignSelf: 'center',
   },
@@ -368,11 +346,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 6,
+    paddingVertical: 8,
     borderWidth: borders.thin,
-    minHeight: 34,
+    minHeight: 36,
   },
   controlsRow: {
     flexDirection: 'row',
@@ -388,14 +366,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
-  },
-  controlBtnWide: {
-    minWidth: 108,
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xxs,
-    paddingHorizontal: spacing.md,
   },
 });

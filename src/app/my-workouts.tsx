@@ -32,7 +32,7 @@ import {
   getWeekdayShortPT,
   toLocalDateKey,
 } from '../services/dateUtils';
-import { borders, elevation, radii, spacing, typography } from '../theme/tokens';
+import { borders, elevation, fonts, radii, spacing, typography } from '../theme/tokens';
 import { CustomWorkout, DayPlan } from '../types';
 
 type HubTab = 'week' | 'custom';
@@ -93,7 +93,7 @@ export default function MyWorkoutsHubScreen() {
   const weekMetricItems = useMemo(
     () => [
       { label: 'Treinos', value: String(weekSummary.trainingCount), accent: true },
-      { label: 'Custom', value: String(weekSummary.customCount) },
+      { label: 'Seus treinos', value: String(weekSummary.customCount) },
       { label: 'Descanso', value: String(weekSummary.restCount) },
     ],
     [weekSummary]
@@ -320,14 +320,11 @@ export default function MyWorkoutsHubScreen() {
       <ScrollView ref={scrollRef} contentContainerStyle={styles.container}>
         {/* Header Block */}
         <View style={styles.headerBlock}>
-          <Text style={[typography.kicker, { color: themeColors.primary }]}>
-            Planejamento
-          </Text>
           <Text
             style={[typography.displaySm, { color: themeColors.textPrimary }]}
             accessibilityRole="header"
           >
-            {activeTab === 'week' ? 'Montar Semana' : 'Meus Treinos'}
+            {activeTab === 'week' ? 'Montar semana' : 'Meus treinos'}
           </Text>
           <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
             {activeTab === 'week'
@@ -432,31 +429,12 @@ export default function MyWorkoutsHubScreen() {
                 const source = getDayPlanSource(day);
                 const isToday = day.dayOfWeek === todayDow;
                 const weekdayName = getWeekdayNamePT(day.dayOfWeek);
-                const weekdayShort = getWeekdayShortPT(day.dayOfWeek).toUpperCase();
 
-                const badgeBg =
-                  source === 'custom'
-                    ? themeColors.primarySoft
-                    : source === 'rest'
-                    ? themeColors.restDaySoft
-                    : themeColors.surfaceElevated;
-                const badgeColor =
-                  source === 'custom'
-                    ? themeColors.primary
-                    : source === 'rest'
-                    ? themeColors.restDay
-                    : themeColors.textPrimary;
-                const badgeIcon: keyof typeof Ionicons.glyphMap =
-                  source === 'custom'
-                    ? 'sparkles-outline'
-                    : source === 'rest'
-                    ? 'moon-outline'
-                    : 'layers-outline';
                 const badgeLabel =
                   source === 'custom'
-                    ? 'Personalizado'
+                    ? 'Treino seu'
                     : source === 'rest'
-                    ? 'Descanso'
+                    ? null
                     : 'Do app';
 
                 const a11yLabel = day.isRest
@@ -479,49 +457,16 @@ export default function MyWorkoutsHubScreen() {
                       cardElevation,
                       {
                         backgroundColor: isToday
-                          ? themeColors.surfaceAccent
+                          ? themeColors.surfaceElevated
                           : themeColors.surface,
-                        borderColor: isToday
-                          ? themeColors.primary
-                          : themeColors.borderSubtle,
-                        borderWidth: isToday ? borders.focus : borders.thin,
+                        borderColor: themeColors.borderSubtle,
+                        borderWidth: borders.thin,
                       },
                     ]}
                     accessibilityRole="button"
                     accessibilityLabel={a11yLabel}
                     accessibilityHint="Toque duas vezes para trocar o treino deste dia"
                   >
-                    {/* Left Weekday Squircle */}
-                    <View
-                      style={[
-                        styles.daySquircle,
-                        {
-                          backgroundColor: day.isRest
-                            ? themeColors.restDaySoft
-                            : isToday
-                            ? themeColors.primarySoft
-                            : themeColors.surfaceElevated,
-                        },
-                      ]}
-                      accessible={false}
-                      importantForAccessibility="no-hide-descendants"
-                    >
-                      <Text
-                        style={[
-                          typography.labelSm,
-                          {
-                            color: day.isRest
-                              ? themeColors.restDay
-                              : isToday
-                              ? themeColors.primary
-                              : themeColors.textPrimary,
-                          },
-                        ]}
-                      >
-                        {weekdayShort}
-                      </Text>
-                    </View>
-
                     {/* Center Details */}
                     <View style={styles.dayBody}>
                       <View style={styles.dayTopRow}>
@@ -539,27 +484,11 @@ export default function MyWorkoutsHubScreen() {
                           {isToday ? `${weekdayName} · Hoje` : weekdayName}
                         </Text>
 
-                        <View
-                          style={[
-                            styles.sourceBadge,
-                            {
-                              backgroundColor: badgeBg,
-                              borderColor:
-                                source === 'app' ? themeColors.border : 'transparent',
-                              borderWidth: source === 'app' ? borders.thin : 0,
-                            },
-                          ]}
-                        >
-                          <Ionicons
-                            name={badgeIcon}
-                            size={12}
-                            color={badgeColor}
-                            importantForAccessibility="no"
-                          />
-                          <Text style={[typography.labelSm, { color: badgeColor }]}>
+                        {badgeLabel && (
+                          <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
                             {badgeLabel}
                           </Text>
-                        </View>
+                        )}
                       </View>
 
                       <Text
@@ -573,7 +502,7 @@ export default function MyWorkoutsHubScreen() {
                         ]}
                         numberOfLines={1}
                       >
-                        {day.isRest ? 'Descanso e Recuperação' : day.title}
+                        {day.isRest ? 'Descanso' : day.title}
                       </Text>
 
                       {day.isRest ? (
@@ -588,28 +517,20 @@ export default function MyWorkoutsHubScreen() {
                           style={[typography.metricSm, { color: themeColors.textSecondary }]}
                           numberOfLines={1}
                         >
-                          {day.muscleGroups.join(' · ')} — {day.exercises.length} ex · ~
-                          {day.estimatedMinutes} min
+                          {day.exercises.length} exercícios, {day.estimatedMinutes} min · {day.muscleGroups.join(', ')}
                         </Text>
                       )}
                     </View>
 
                     {/* Right Swap Indicator */}
                     <View
-                      style={[
-                        styles.swapCircle,
-                        {
-                          backgroundColor: themeColors.surfaceElevated,
-                          borderColor: themeColors.borderSubtle,
-                        },
-                      ]}
                       accessible={false}
                       importantForAccessibility="no-hide-descendants"
                     >
                       <Ionicons
                         name="swap-horizontal-outline"
-                        size={16}
-                        color={isToday ? themeColors.primary : themeColors.textSecondary}
+                        size={18}
+                        color={themeColors.textSecondary}
                       />
                     </View>
                   </MotionPressable>
@@ -638,7 +559,7 @@ export default function MyWorkoutsHubScreen() {
                 importantForAccessibility="no"
               />
               <Text style={[typography.labelLg, { color: themeColors.primaryContrast }]}>
-                CRIAR TREINO PERSONALIZADO
+                Criar treino personalizado
               </Text>
             </MotionPressable>
 
@@ -686,12 +607,12 @@ export default function MyWorkoutsHubScreen() {
                 <View
                   style={[
                     styles.emptySquircle,
-                    { backgroundColor: themeColors.primarySoft },
+                    { backgroundColor: themeColors.surfaceElevated },
                   ]}
                   accessible={false}
                   importantForAccessibility="no-hide-descendants"
                 >
-                  <Ionicons name="barbell-outline" size={26} color={themeColors.primary} />
+                  <Ionicons name="barbell-outline" size={26} color={themeColors.textSecondary} />
                 </View>
                 <Text style={[typography.titleLg, { color: themeColors.textPrimary, textAlign: 'center' }]}>
                   Nenhum treino personalizado ainda
@@ -725,7 +646,7 @@ export default function MyWorkoutsHubScreen() {
                     importantForAccessibility="no"
                   />
                   <Text style={[typography.labelLg, { color: themeColors.primaryContrast }]}>
-                    CRIAR PRIMEIRO TREINO
+                    Criar primeiro treino
                   </Text>
                 </MotionPressable>
               </View>
@@ -750,7 +671,7 @@ export default function MyWorkoutsHubScreen() {
                     importantForAccessibility="no"
                   />
                   <Text style={[typography.labelLg, { color: themeColors.primaryContrast }]}>
-                    CRIAR NOVO TREINO
+                    Criar novo treino
                   </Text>
                 </MotionPressable>
 
@@ -783,12 +704,6 @@ export default function MyWorkoutsHubScreen() {
                           },
                         ]}
                       >
-                        <View
-                          style={[
-                            styles.accentBar,
-                            { backgroundColor: themeColors.primary },
-                          ]}
-                        />
                         <View style={styles.customCardBody}>
                           {/* Title & Quick Action Icons */}
                           <View style={styles.customHeaderRow}>
@@ -803,7 +718,7 @@ export default function MyWorkoutsHubScreen() {
                                 style={[typography.metricSm, { color: themeColors.textSecondary }]}
                               >
                                 {cw.exercises.length}{' '}
-                                {cw.exercises.length === 1 ? 'exercício' : 'exercícios'} · ~
+                                {cw.exercises.length === 1 ? 'exercício' : 'exercícios'} ·{' '}
                                 {cw.estimatedMinutes} min
                               </Text>
                             </View>
@@ -889,11 +804,11 @@ export default function MyWorkoutsHubScreen() {
                                 key={muscle}
                                 style={[
                                   styles.muscleChip,
-                                  { backgroundColor: themeColors.primarySoft },
+                                  { backgroundColor: themeColors.surfaceElevated },
                                 ]}
                               >
                                 <Text
-                                  style={[typography.labelSm, { color: themeColors.primary }]}
+                                  style={[typography.labelSm, { color: themeColors.textSecondary }]}
                                 >
                                   {muscle}
                                 </Text>
@@ -918,7 +833,7 @@ export default function MyWorkoutsHubScreen() {
                               <Text
                                 style={[
                                   typography.caption,
-                                  { color: themeColors.textPrimary, fontWeight: '700' },
+                                  { color: themeColors.textPrimary, fontFamily: fonts.medium },
                                 ]}
                               >
                                 {assignedDows.length > 0
@@ -967,10 +882,10 @@ export default function MyWorkoutsHubScreen() {
                               <Ionicons
                                 name="play"
                                 size={16}
-                                color={themeColors.primary}
+                                color={themeColors.textSecondary}
                                 importantForAccessibility="no"
                               />
-                              <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                              <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
                                 Iniciar hoje
                               </Text>
                             </MotionPressable>
@@ -1086,13 +1001,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  daySquircle: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   dayBody: {
     flex: 1,
     gap: 4,
@@ -1102,23 +1010,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     flexWrap: 'wrap',
-    gap: 6,
-  },
-  sourceBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radii.pill,
-  },
-  swapCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: radii.pill,
-    borderWidth: borders.thin,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 8,
   },
   primaryCta: {
     minHeight: 52,
@@ -1158,10 +1050,6 @@ const styles = StyleSheet.create({
     borderRadius: radii.xl,
     borderWidth: borders.thin,
     overflow: 'hidden',
-  },
-  accentBar: {
-    height: borders.accentBar,
-    width: '100%',
   },
   customCardBody: {
     padding: spacing.md,
@@ -1209,12 +1097,12 @@ const styles = StyleSheet.create({
     marginTop: spacing.xxs,
   },
   cardActionBtn: {
-    minHeight: 46,
+    minHeight: 44,
     borderWidth: borders.thin,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
     paddingHorizontal: spacing.sm,
   },
 });

@@ -37,7 +37,7 @@ import {
 } from '../services/customWorkouts';
 import { getWeekdayNamePT, toLocalDateKey } from '../services/dateUtils';
 import { recalculateDayEstimatedMinutes } from '../services/workoutGenerator';
-import { borders, elevation, radii, spacing, typography } from '../theme/tokens';
+import { borders, elevation, fonts, radii, spacing, typography } from '../theme/tokens';
 import { PlannedExercise } from '../types';
 
 interface DraftExerciseRow {
@@ -101,7 +101,7 @@ export default function WorkoutEditorScreen() {
   // Sync navigation header title cleanly
   useEffect(() => {
     navigation.setOptions({
-      title: isEditing ? 'Editar Treino' : 'Criar Treino',
+      title: isEditing ? 'Editar treino' : 'Criar treino',
     });
   }, [navigation, isEditing]);
 
@@ -157,7 +157,7 @@ export default function WorkoutEditorScreen() {
     () => [
       { label: 'Exercícios', value: String(rows.length), accent: true },
       { label: 'Séries', value: String(totalSets) },
-      { label: 'Duração est.', value: rows.length > 0 ? `~${estimatedMinutes}m` : '0m' },
+      { label: 'Duração est.', value: rows.length > 0 ? `${estimatedMinutes} min` : '0 min' },
     ],
     [rows.length, totalSets, estimatedMinutes]
   );
@@ -339,10 +339,10 @@ export default function WorkoutEditorScreen() {
 
   const saveButtonLabel =
     assignDay !== undefined
-      ? `SALVAR E USAR EM ${getWeekdayNamePT(assignDay).toUpperCase()}`
+      ? `Salvar para ${getWeekdayNamePT(assignDay).toLowerCase()}`
       : isEditing
-      ? 'SALVAR ALTERAÇÕES'
-      : 'SALVAR TREINO';
+      ? 'Salvar alterações'
+      : 'Salvar treino';
 
   return (
     <KeyboardAvoidingView
@@ -367,12 +367,12 @@ export default function WorkoutEditorScreen() {
             <Ionicons
               name="calendar-outline"
               size={18}
-              color={themeColors.primary}
+              color={themeColors.textSecondary}
               importantForAccessibility="no"
             />
             <Text style={[typography.bodyMd, { color: themeColors.textPrimary, flex: 1 }]}>
               Ao salvar, este treino será atribuído automaticamente a{' '}
-              <Text style={{ fontWeight: '800', color: themeColors.primary }}>
+              <Text style={{ fontFamily: fonts.medium, color: themeColors.primary }}>
                 {getWeekdayNamePT(assignDay)}
               </Text>
               .
@@ -448,7 +448,7 @@ export default function WorkoutEditorScreen() {
               <MotionPressable
                 preset="iconAction"
                 haptic="selection"
-                borderRadius={radii.pill}
+                borderRadius={radii.sm}
                 onPress={() => setName('')}
                 contentStyle={styles.clearNameBtn}
                 accessibilityRole="button"
@@ -487,10 +487,10 @@ export default function WorkoutEditorScreen() {
                   key={muscle}
                   style={[
                     styles.muscleChip,
-                    { backgroundColor: themeColors.primarySoft },
+                    { backgroundColor: themeColors.surfaceElevated },
                   ]}
                 >
-                  <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                  <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
                     {muscle}
                   </Text>
                 </View>
@@ -557,12 +557,12 @@ export default function WorkoutEditorScreen() {
             <View
               style={[
                 styles.emptyIconBox,
-                { backgroundColor: themeColors.primarySoft },
+                { backgroundColor: themeColors.surfaceElevated },
               ]}
               accessible={false}
               importantForAccessibility="no-hide-descendants"
             >
-              <Ionicons name="barbell-outline" size={24} color={themeColors.primary} />
+              <Ionicons name="barbell-outline" size={24} color={themeColors.textSecondary} />
             </View>
             <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
               Nenhum exercício adicionado
@@ -581,7 +581,7 @@ export default function WorkoutEditorScreen() {
             {rows.map((row, index) => {
               const ex = getExerciseById(row.planned.exerciseId);
               const exName = ex?.name ?? row.planned.exerciseId;
-              const indexLabel = String(index + 1).padStart(2, '0');
+              const indexLabel = String(index + 1);
               const isFirst = index === 0;
               const isLast = index === rows.length - 1;
               const { sets, reps, durationSec, isTimeBased, restSec } = row.planned;
@@ -603,12 +603,12 @@ export default function WorkoutEditorScreen() {
                     <View
                       style={[
                         styles.indexBadge,
-                        { backgroundColor: themeColors.primarySoft },
+                        { backgroundColor: themeColors.surfaceElevated },
                       ]}
                       accessible={false}
                       importantForAccessibility="no-hide-descendants"
                     >
-                      <Text style={[typography.metricSm, { color: themeColors.primary }]}>
+                      <Text style={[typography.metricSm, { color: themeColors.textSecondary }]}>
                         {indexLabel}
                       </Text>
                     </View>
@@ -753,7 +753,7 @@ export default function WorkoutEditorScreen() {
                           }}
                           contentStyle={[
                             styles.modeTogglePill,
-                            { backgroundColor: themeColors.primarySoft },
+                            { backgroundColor: themeColors.surfaceElevated },
                           ]}
                           accessibilityRole="button"
                           accessibilityLabel={
@@ -765,7 +765,7 @@ export default function WorkoutEditorScreen() {
                           <Text
                             style={[
                               typography.labelSm,
-                              { color: themeColors.primary },
+                              { color: themeColors.textSecondary },
                             ]}
                           >
                             {isTimeBased ? 'Seg ⇄' : 'Reps ⇄'}
@@ -1043,11 +1043,11 @@ export default function WorkoutEditorScreen() {
           <Ionicons
             name="add-circle-outline"
             size={20}
-            color={themeColors.primary}
+            color={themeColors.textSecondary}
             importantForAccessibility="no"
           />
           <Text style={[typography.labelLg, { color: themeColors.primary }]}>
-            ADICIONAR DA BIBLIOTECA
+            Adicionar da biblioteca
           </Text>
         </MotionPressable>
 
@@ -1208,7 +1208,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 2,
+    paddingHorizontal: 4,
   },
   emptyExercisesCard: {
     borderRadius: radii.xl,
@@ -1256,7 +1256,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   stepperRowCard: {
-    minHeight: 54,
+    minHeight: 52,
     borderRadius: radii.sm,
     borderWidth: borders.thin,
     paddingHorizontal: spacing.sm,
@@ -1280,11 +1280,11 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   modeTogglePill: {
     paddingHorizontal: spacing.xs,
-    minHeight: 34,
+    minHeight: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1323,7 +1323,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   addFromLibBtn: {
-    minHeight: 54,
+    minHeight: 52,
     borderWidth: borders.focus,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1351,7 +1351,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   saveBtn: {
-    minHeight: 54,
+    minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.md,

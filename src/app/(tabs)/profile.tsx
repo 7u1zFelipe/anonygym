@@ -21,7 +21,8 @@ import { MotionPressable } from '../../components/MotionPressable';
 import { useApp } from '../../context/AppContext';
 import { countCustomWeekDays } from '../../services/customWorkouts';
 import { toLocalDateKey } from '../../services/dateUtils';
-import { borders, elevation, radii, spacing, typography } from '../../theme/tokens';
+import { EQUIPMENT_LABELS } from '../../services/exerciseLabels';
+import { borders, elevation, fonts, radii, spacing, typography } from '../../theme/tokens';
 
 const REST_PRESETS = [30, 45, 60, 90, 120];
 
@@ -188,9 +189,6 @@ export default function ProfileScreen() {
     >
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.headerBlock}>
-          <Text style={[typography.kicker, { color: themeColors.primary }]}>
-            Atleta & Ajustes
-          </Text>
           <Text
             style={[typography.displaySm, { color: themeColors.textPrimary }]}
             accessibilityRole="header"
@@ -212,41 +210,23 @@ export default function ProfileScreen() {
             ]}
           >
             <View style={styles.rowBetween}>
-              <View
-                style={[
-                  styles.goalBadge,
-                  { backgroundColor: themeColors.primarySoft },
-                ]}
-              >
-                <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+              <View>
+                <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
                   {GOAL_LABELS[profile.goal] ?? profile.goal}
                 </Text>
               </View>
               <Text style={[typography.metricSm, { color: themeColors.textSecondary }]}>
-                {LEVEL_LABELS[profile.level] ?? profile.level} · {profile.timePerWorkoutMin}m
+                {LEVEL_LABELS[profile.level] ?? profile.level} · {profile.timePerWorkoutMin} min
               </Text>
             </View>
 
             <MetricStrip items={profileMetricItems} />
 
-            <View style={styles.chipWrap}>
-              {profile.equipments.map((eq) => (
-                <View
-                  key={eq}
-                  style={[
-                    styles.equipChip,
-                    {
-                      backgroundColor: themeColors.surfaceElevated,
-                      borderColor: themeColors.borderSubtle,
-                    },
-                  ]}
-                >
-                  <Text style={[typography.caption, { color: themeColors.textSecondary }]}>
-                    {eq}
-                  </Text>
-                </View>
-              ))}
-            </View>
+            <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
+              {profile.equipments.includes('nenhum')
+                ? 'Treina sem equipamento'
+                : `Treina com ${profile.equipments.map((eq) => EQUIPMENT_LABELS[eq] ?? eq).join(', ')}`}
+            </Text>
 
             <View style={styles.btnStack}>
               <MotionPressable
@@ -263,7 +243,6 @@ export default function ProfileScreen() {
                 <Text
                   style={[
                     typography.labelLg,
-                    styles.uppercase,
                     { color: themeColors.primaryContrast },
                   ]}
                 >
@@ -288,7 +267,6 @@ export default function ProfileScreen() {
                 <Text
                   style={[
                     typography.labelLg,
-                    styles.uppercase,
                     { color: themeColors.textPrimary },
                   ]}
                 >
@@ -373,27 +351,24 @@ export default function ProfileScreen() {
               onPress={() => router.push('/my-workouts')}
               contentStyle={styles.inlineLinkRow}
               accessibilityRole="button"
-              accessibilityLabel={`Meus Treinos e Semana, ${customWorkouts.length} treinos personalizados criados`}
+              accessibilityLabel={`Meus treinos e semana, ${customWorkouts.length} treinos personalizados criados`}
             >
               <View
-                style={[
-                  styles.settingIconBox,
-                  { backgroundColor: themeColors.primarySoft },
-                ]}
+                style={styles.settingIconBox}
               >
-                <Ionicons name="create-outline" size={18} color={themeColors.primary} />
+                <Ionicons name="create-outline" size={18} color={themeColors.textSecondary} />
               </View>
-              <Text style={[typography.bodyLg, { color: themeColors.textPrimary, flex: 1, fontWeight: '600' }]}>
-                Meus Treinos & Semana
+              <Text style={[typography.bodyLg, { color: themeColors.textPrimary, flex: 1, fontFamily: fonts.medium }]}>
+                Meus treinos e semana
               </Text>
               {customWorkouts.length > 0 && (
                 <View
                   style={[
                     styles.countBadge,
-                    { backgroundColor: themeColors.primarySoft },
+                    { backgroundColor: themeColors.surfaceElevated },
                   ]}
                 >
-                  <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                  <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
                     {customWorkouts.length}{' '}
                     {customWorkouts.length === 1 ? 'criado' : 'criados'}
                   </Text>
@@ -418,15 +393,12 @@ export default function ProfileScreen() {
               accessibilityRole="button"
             >
               <View
-                style={[
-                  styles.settingIconBox,
-                  { backgroundColor: themeColors.primarySoft },
-                ]}
+                style={styles.settingIconBox}
               >
-                <Ionicons name="book-outline" size={18} color={themeColors.primary} />
+                <Ionicons name="book-outline" size={18} color={themeColors.textSecondary} />
               </View>
-              <Text style={[typography.bodyLg, { color: themeColors.textPrimary, flex: 1, fontWeight: '600' }]}>
-                Biblioteca de Exercícios
+              <Text style={[typography.bodyLg, { color: themeColors.textPrimary, flex: 1, fontFamily: fonts.medium }]}>
+                Biblioteca de exercícios
               </Text>
               <Ionicons name="chevron-forward" size={18} color={themeColors.textMuted} />
             </MotionPressable>
@@ -450,11 +422,11 @@ export default function ProfileScreen() {
           >
             {/* Dark Mode */}
             <View style={styles.settingRow}>
-              <View style={[styles.settingIconBox, { backgroundColor: themeColors.surfaceElevated }]}>
+              <View style={styles.settingIconBox}>
                 <Ionicons name="moon-outline" size={18} color={themeColors.textSecondary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyLg, { color: themeColors.textPrimary, fontWeight: '500' }]}>
+                <Text style={[typography.bodyLg, { color: themeColors.textPrimary, fontFamily: fonts.medium }]}>
                   Tema escuro
                 </Text>
                 <Text style={[typography.caption, { color: themeColors.textMuted }]}>
@@ -478,11 +450,11 @@ export default function ProfileScreen() {
 
             {/* Rest Alert Sound */}
             <View style={styles.settingRow}>
-              <View style={[styles.settingIconBox, { backgroundColor: themeColors.surfaceElevated }]}>
+              <View style={styles.settingIconBox}>
                 <Ionicons name="volume-high-outline" size={18} color={themeColors.textSecondary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyLg, { color: themeColors.textPrimary, fontWeight: '500' }]}>
+                <Text style={[typography.bodyLg, { color: themeColors.textPrimary, fontFamily: fonts.medium }]}>
                   Som de alerta no descanso
                 </Text>
                 <Text style={[typography.caption, { color: themeColors.textMuted }]}>
@@ -506,11 +478,11 @@ export default function ProfileScreen() {
 
             {/* NEW: UI Button Click Sound Effects */}
             <View style={styles.settingRow}>
-              <View style={[styles.settingIconBox, { backgroundColor: themeColors.surfaceElevated }]}>
+              <View style={styles.settingIconBox}>
                 <Ionicons name="musical-notes-outline" size={18} color={themeColors.textSecondary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyLg, { color: themeColors.textPrimary, fontWeight: '500' }]}>
+                <Text style={[typography.bodyLg, { color: themeColors.textPrimary, fontFamily: fonts.medium }]}>
                   Efeitos sonoros nos botões
                 </Text>
                 <Text style={[typography.caption, { color: themeColors.textMuted }]}>
@@ -540,11 +512,11 @@ export default function ProfileScreen() {
 
             {/* Haptics */}
             <View style={styles.settingRow}>
-              <View style={[styles.settingIconBox, { backgroundColor: themeColors.surfaceElevated }]}>
+              <View style={styles.settingIconBox}>
                 <Ionicons name="phone-portrait-outline" size={18} color={themeColors.textSecondary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyLg, { color: themeColors.textPrimary, fontWeight: '500' }]}>
+                <Text style={[typography.bodyLg, { color: themeColors.textPrimary, fontFamily: fonts.medium }]}>
                   Vibração tátil
                 </Text>
               </View>
@@ -565,12 +537,12 @@ export default function ProfileScreen() {
 
             {/* Background Notifications */}
             <View style={styles.settingRow}>
-              <View style={[styles.settingIconBox, { backgroundColor: themeColors.surfaceElevated }]}>
+              <View style={styles.settingIconBox}>
                 <Ionicons name="notifications-outline" size={18} color={themeColors.textSecondary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyLg, { color: themeColors.textPrimary, fontWeight: '500' }]}>
-                  Notificações em 2º plano
+                <Text style={[typography.bodyLg, { color: themeColors.textPrimary, fontFamily: fonts.medium }]}>
+                  Notificações em segundo plano
                 </Text>
                 <Text style={[typography.caption, { color: themeColors.textMuted }]}>
                   Aviso quando o descanso terminar com a tela bloqueada
@@ -610,22 +582,13 @@ export default function ProfileScreen() {
             <View style={styles.rowBetween}>
               <View style={{ flex: 1 }}>
                 <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
-                  Atualizações do App
+                  Atualizações do app
                 </Text>
                 <Text style={[typography.caption, { color: themeColors.textMuted }]}>
                   Download e instalação direta pelo aplicativo
                 </Text>
               </View>
-              <View
-                style={[
-                  styles.versionPill,
-                  {
-                    backgroundColor: availableUpdate
-                      ? themeColors.primarySoft
-                      : themeColors.surfaceElevated,
-                  },
-                ]}
-              >
+              <View>
                 <Text
                   style={[
                     typography.metricSm,
@@ -664,7 +627,6 @@ export default function ProfileScreen() {
                 <Text
                   style={[
                     typography.labelLg,
-                    styles.uppercase,
                     { color: themeColors.primaryContrast },
                   ]}
                 >
@@ -687,18 +649,17 @@ export default function ProfileScreen() {
                 accessibilityRole="button"
               >
                 {isCheckingUpdate ? (
-                  <ActivityIndicator size="small" color={themeColors.primary} />
+                  <ActivityIndicator size="small" color={themeColors.textSecondary} />
                 ) : (
                   <Ionicons
                     name="cloud-download-outline"
                     size={18}
-                    color={themeColors.primary}
+                    color={themeColors.textSecondary}
                   />
                 )}
                 <Text
                   style={[
                     typography.labelLg,
-                    styles.uppercase,
                     { color: themeColors.textPrimary },
                   ]}
                 >
@@ -741,14 +702,11 @@ export default function ProfileScreen() {
             accessibilityRole="button"
           >
             <View
-              style={[
-                styles.settingIconBox,
-                { backgroundColor: themeColors.dangerSoft },
-              ]}
+              style={styles.settingIconBox}
             >
               <Ionicons name="trash-outline" size={18} color={themeColors.danger} />
             </View>
-            <Text style={[typography.bodyLg, { color: themeColors.danger, flex: 1, fontWeight: '600' }]}>
+            <Text style={[typography.bodyLg, { color: themeColors.danger, flex: 1, fontFamily: fonts.medium }]}>
               Resetar dados locais
             </Text>
           </MotionPressable>
@@ -785,7 +743,7 @@ export default function ProfileScreen() {
               accessible={false}
               importantForAccessibility="no"
             />
-            <Text style={[typography.kicker, { color: themeColors.primary }]}>
+            <Text style={[typography.kicker, { color: themeColors.textSecondary }]}>
               Regenerar semana
             </Text>
             <Text
@@ -819,7 +777,7 @@ export default function ProfileScreen() {
                 accessibilityRole="button"
               >
                 <Text style={[typography.labelLg, { color: themeColors.primaryContrast }]}>
-                  MANTER MEUS DIAS PERSONALIZADOS
+                  Manter meus dias personalizados
                 </Text>
               </MotionPressable>
 
@@ -841,7 +799,7 @@ export default function ProfileScreen() {
                 accessibilityRole="button"
               >
                 <Text style={[typography.labelLg, { color: themeColors.danger }]}>
-                  SUBSTITUIR TODA A SEMANA
+                  Substituir toda a semana
                 </Text>
               </MotionPressable>
 
@@ -876,13 +834,14 @@ const styles = StyleSheet.create({
   container: {
     padding: spacing.md,
     gap: spacing.lg,
+    paddingTop: spacing.xl,
     paddingBottom: spacing.xxl,
     maxWidth: 640,
     width: '100%',
     alignSelf: 'center',
   },
   headerBlock: {
-    gap: 2,
+    gap: 4,
   },
   groupBlock: {
     gap: spacing.xs,
@@ -906,7 +865,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    minHeight: 58,
+    minHeight: 60,
     gap: spacing.sm,
   },
   settingIconBox: {
@@ -938,33 +897,12 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     flexWrap: 'wrap',
   },
-  goalBadge: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
-    borderRadius: radii.pill,
-  },
-  versionPill: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    borderRadius: radii.pill,
-  },
-  chipWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  equipChip: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    borderRadius: radii.xs,
-    borderWidth: borders.thin,
-  },
   btnStack: {
     gap: spacing.xs,
     marginTop: spacing.xxs,
   },
   primaryBtn: {
-    minHeight: 50,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -987,7 +925,7 @@ const styles = StyleSheet.create({
   },
   presetChip: {
     minWidth: 56,
-    minHeight: 46,
+    minHeight: 44,
     borderWidth: borders.thin,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1001,12 +939,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  uppercase: {
-    textTransform: 'uppercase',
-  },
   countBadge: {
     paddingHorizontal: spacing.xs,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: radii.pill,
   },
   sheetBackdrop: {

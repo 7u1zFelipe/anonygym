@@ -1,28 +1,43 @@
-import React, { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import Svg, {
   Circle,
-  Defs,
   Line,
-  LinearGradient,
   Path,
-  Polyline,
-  Stop,
   Text as SvgText,
 } from 'react-native-svg';
 import { useUiFeedback } from '../context/AppContext';
 import { formatShortDatePT } from '../services/dateUtils';
 import { prepareWeightChartData } from '../services/statsAndCalendar';
-import { borders, radii, spacing, typography } from '../theme/tokens';
+import { borders, fonts, motion, radii, spacing, typography } from '../theme/tokens';
 import { WeightEntry } from '../types';
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 interface Props {
   entries: WeightEntry[];
 }
 
 export const WeightChart: React.FC<Props> = React.memo(function WeightChart({ entries }) {
-  const { themeColors } = useUiFeedback();
+  const { themeColors, reduceMotionEnabled } = useUiFeedback();
   const chart = useMemo(() => prepareWeightChartData(entries), [entries]);
+  const [draw] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    if (reduceMotionEnabled) {
+      draw.setValue(1);
+      return;
+    }
+    draw.setValue(0);
+    const anim = Animated.timing(draw, {
+      toValue: 1,
+      duration: motion.duration.draw,
+      easing: Easing.bezier(...motion.ease),
+      useNativeDriver: false,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [entries, draw, reduceMotionEnabled]);
 
   if (!chart.canRenderChart) {
     return (
@@ -37,7 +52,7 @@ export const WeightChart: React.FC<Props> = React.memo(function WeightChart({ en
       >
         <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
           {entries.length === 1
-            ? `Peso atual: ${entries[0].weightKg.toFixed(1)} kg`
+            ? `Peso atual: ${entries[0].weightKg.toFixed(1).replace('.', ',')} kg`
             : 'Sem registros de peso ainda'}
         </Text>
         <Text
@@ -46,7 +61,7 @@ export const WeightChart: React.FC<Props> = React.memo(function WeightChart({ en
             { color: themeColors.textSecondary, textAlign: 'center', marginTop: spacing.xs },
           ]}
         >
-          Adicione pelo menos 2 registros reais para acompanhar a curva de evolução do seu peso.
+          A curva aparece a partir do segundo registro
         </Text>
       </View>
     );
@@ -74,15 +89,16 @@ export const WeightChart: React.FC<Props> = React.memo(function WeightChart({ en
     return { x, y, item };
   });
 
-  const pointsAttr = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
-  const first = coords[0];
   const last = coords[coords.length - 1];
-  const areaPath = [
-    `M ${first.x.toFixed(1)} ${baseY.toFixed(1)}`,
-    ...coords.map((c) => `L ${c.x.toFixed(1)} ${c.y.toFixed(1)}`),
-    `L ${last.x.toFixed(1)} ${baseY.toFixed(1)}`,
-    'Z',
-  ].join(' ');
+  const linePath = coords
+    .map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
+    .join(' ');
+  const lineLength =
+    1 +
+    coords.reduce(
+      (sum, c, i) => (i === 0 ? 0 : sum + Math.hypot(c.x - coords[i - 1].x, c.y - coords[i - 1].y)),
+      0
+    );
 
   return (
     <View
@@ -91,13 +107,6 @@ export const WeightChart: React.FC<Props> = React.memo(function WeightChart({ en
       accessibilityLabel={`Gráfico de evolução do peso corporal com ${sorted.length} registros. Último peso: ${last.item.weightKg} quilos.`}
     >
       <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`}>
-        <Defs>
-          <LinearGradient id="weightAreaGrad" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={themeColors.primary} stopOpacity="0.24" />
-            <Stop offset="1" stopColor={themeColors.primary} stopOpacity="0" />
-          </LinearGradient>
-        </Defs>
-
         {/* Subtle horizontal gridlines */}
         <Line
           x1={padLeft}
@@ -124,24 +133,23 @@ export const WeightChart: React.FC<Props> = React.memo(function WeightChart({ en
         />
 
         {/* Y axis labels */}
-        <SvgText x={4} y={padTop + 4} fill={themeColors.textMuted} fontSize="10">
-          {maxY.toFixed(1)}
+        <SvgText x={4} y={padTop + 4} fill={themeColors.textMuted} fontSize="11" fontFamily={fonts.regular}>
+          {maxY.toFixed(1).replace('.', ',')}
         </SvgText>
-        <SvgText x={4} y={baseY + 4} fill={themeColors.textMuted} fontSize="10">
-          {minY.toFixed(1)}
+        <SvgText x={4} y={baseY + 4} fill={themeColors.textMuted} fontSize="11" fontFamily={fonts.regular}>
+          {minY.toFixed(1).replace('.', ',')}
         </SvgText>
-
-        {/* Gradient area under line */}
-        <Path d={areaPath} fill="url(#weightAreaGrad)" />
 
         {/* Curve line */}
-        <Polyline
+        <AnimatedPath
+          d={linePath}
           fill="none"
           stroke={themeColors.primary}
-          strokeWidth="2.5"
+          strokeWidth={2.5}
           strokeLinecap="round"
           strokeLinejoin="round"
-          points={pointsAttr}
+          strokeDasharray={[lineLength, lineLength]}
+          strokeDashoffset={draw.interpolate({ inputRange: [0, 1], outputRange: [lineLength, 0] })}
         />
 
         {/* Points + halo on latest entry */}
@@ -149,20 +157,11 @@ export const WeightChart: React.FC<Props> = React.memo(function WeightChart({ en
           const isLatest = idx === coords.length - 1;
           return (
             <React.Fragment key={c.item.id}>
-              {isLatest && (
-                <Circle
-                  cx={c.x}
-                  cy={c.y}
-                  r="8.5"
-                  fill={themeColors.primary}
-                  fillOpacity="0.22"
-                />
-              )}
               <Circle
                 cx={c.x}
                 cy={c.y}
                 r={isLatest ? '4.8' : '3.8'}
-                fill={themeColors.primary}
+                fill={isLatest ? themeColors.primary : themeColors.textMuted}
                 stroke={themeColors.surface}
                 strokeWidth="2"
               />
@@ -171,7 +170,7 @@ export const WeightChart: React.FC<Props> = React.memo(function WeightChart({ en
                   x={c.x}
                   y={height - 6}
                   fill={themeColors.textMuted}
-                  fontSize="10"
+                  fontSize="11" fontFamily={fonts.regular}
                   textAnchor={idx === 0 ? 'start' : 'end'}
                 >
                   {formatShortDatePT(c.item.dateKey)}

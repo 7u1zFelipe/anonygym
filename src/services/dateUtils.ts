@@ -70,57 +70,15 @@ export function formatShortDatePT(dateKey: string): string {
   return `${d}/${m}`;
 }
 
-export function getGreetingPT(
+/** Heading for the home screen: the weekday, then the date and where today stands. */
+export function getTodayHeadingPT(
   date: Date = new Date(),
   isCompletedToday: boolean = false,
   isRestDay: boolean = false
 ): { title: string; subtitle: string } {
-  if (isRestDay && !isCompletedToday) {
-    return {
-      title:
-        date.getDay() === 0
-          ? 'Domingo é dia de descanso'
-          : 'Hoje é dia de descanso',
-      subtitle:
-        'Seu corpo constrói força na recuperação. Aproveite para descansar.',
-    };
-  }
-
-  const hour = date.getHours();
-
-  if (hour >= 5 && hour < 12) {
-    return {
-      title: 'Bom dia! Bora treinar?',
-      subtitle: isCompletedToday
-        ? 'Treino de hoje concluído. Bom descanso!'
-        : 'Seu treino de hoje está pronto.',
-    };
-  }
-
-  if (hour >= 12 && hour < 18) {
-    return {
-      title: 'Boa tarde! Tudo pronto?',
-      subtitle: isCompletedToday
-        ? 'Meta de hoje cumprida. Excelente trabalho!'
-        : 'Falta pouco para bater a meta de hoje.',
-    };
-  }
-
-  if (hour >= 18) {
-    return {
-      title: 'Boa noite! Hora do treino',
-      subtitle: isCompletedToday
-        ? 'Treino finalizado. Agora é recuperar.'
-        : 'Último gás do dia — vamos nessa.',
-    };
-  }
-
-  return {
-    title: 'Treino na madrugada?',
-    subtitle: isCompletedToday
-      ? 'Treino concluído. Hora de descansar.'
-      : 'Modo foco ativado. Vamos no seu ritmo.',
-  };
+  const day = `${date.getDate()} de ${getMonthNamePT(date.getMonth()).toLowerCase()}`;
+  const status = isCompletedToday ? ', treino feito' : isRestDay ? ', dia de descanso' : '';
+  return { title: getWeekdayNamePT(date.getDay()), subtitle: `${day}${status}` };
 }
 
 /**

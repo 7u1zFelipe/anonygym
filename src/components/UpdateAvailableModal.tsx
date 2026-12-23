@@ -25,7 +25,7 @@ import {
   AppUpdateInfo,
   formatDownloadProgressText,
 } from '../services/appUpdate';
-import { borders, elevation, radii, spacing, typography } from '../theme/tokens';
+import { borders, elevation, fonts, radii, spacing, typography } from '../theme/tokens';
 import { MotionPressable } from './MotionPressable';
 
 type ModalPhase = 'available' | 'downloading' | 'installing' | 'error';
@@ -296,19 +296,6 @@ const UpdateAvailableModalInner: React.FC<InnerProps> = ({
             },
           ]}
         >
-          {/* Top accent line */}
-          <View
-            style={[
-              styles.accentTop,
-              {
-                backgroundColor: isError
-                  ? themeColors.danger
-                  : isInstalling
-                  ? themeColors.success
-                  : themeColors.primary,
-              },
-            ]}
-          />
 
           <View style={styles.cardBody}>
             {/* Header */}
@@ -345,7 +332,7 @@ const UpdateAvailableModalInner: React.FC<InnerProps> = ({
               </View>
               <View style={{ flex: 1 }}>
                 <Text
-                  style={[typography.kicker, { color: themeColors.primary }]}
+                  style={[typography.kicker, { color: themeColors.textSecondary }]}
                   accessibilityLabel={`Versão atual ${update.currentVersion} para nova versão ${update.latestVersion}`}
                 >
                   v{update.currentVersion} → v{update.latestVersion}
@@ -409,7 +396,6 @@ const UpdateAvailableModalInner: React.FC<InnerProps> = ({
                     <Text
                       style={[
                         typography.labelLg,
-                        styles.uppercaseLabel,
                         { color: themeColors.primaryContrast },
                       ]}
                     >
@@ -547,8 +533,8 @@ const UpdateAvailableModalInner: React.FC<InnerProps> = ({
                   <Text
                     style={[typography.bodyMd, { color: themeColors.textPrimary }]}
                   >
-                    Download concluído! Se o Android pedir permissão, ative{' '}
-                    <Text style={{ fontWeight: '700' }}>
+                    Download concluído. Se o Android pedir permissão, ative{' '}
+                    <Text style={{ fontFamily: fonts.medium }}>
                       &quot;Permitir desta fonte&quot;
                     </Text>{' '}
                     para o AnonyGym e volte para tocar no botão abaixo.
@@ -583,7 +569,6 @@ const UpdateAvailableModalInner: React.FC<InnerProps> = ({
                   <Text
                     style={[
                       typography.labelLg,
-                      styles.uppercaseLabel,
                       { color: themeColors.successContrast },
                     ]}
                   >
@@ -634,7 +619,7 @@ const UpdateAvailableModalInner: React.FC<InnerProps> = ({
                     <Text
                       style={[
                         typography.labelSm,
-                        { color: themeColors.primary },
+                        { color: themeColors.textSecondary },
                       ]}
                     >
                       Abrir no navegador
@@ -685,7 +670,6 @@ const UpdateAvailableModalInner: React.FC<InnerProps> = ({
                   <Text
                     style={[
                       typography.labelLg,
-                      styles.uppercaseLabel,
                       { color: themeColors.primaryContrast },
                     ]}
                   >
@@ -712,7 +696,7 @@ const UpdateAvailableModalInner: React.FC<InnerProps> = ({
                     <Text
                       style={[
                         typography.labelSm,
-                        { color: themeColors.primary },
+                        { color: themeColors.textSecondary },
                       ]}
                     >
                       Abrir no navegador
@@ -761,10 +745,6 @@ const styles = StyleSheet.create({
     borderRadius: radii.xl,
     borderWidth: borders.thin,
     overflow: 'hidden',
-  },
-  accentTop: {
-    height: borders.accentBar,
-    width: '100%',
   },
   cardBody: {
     padding: spacing.lg,
@@ -840,8 +820,5 @@ const styles = StyleSheet.create({
     minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  uppercaseLabel: {
-    textTransform: 'uppercase',
   },
 });

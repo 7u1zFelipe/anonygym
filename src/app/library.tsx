@@ -11,9 +11,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { ExerciseIllustration } from '../components/ExerciseIllustration';
+import { Reveal } from '../components/Motion';
 import { MotionPressable } from '../components/MotionPressable';
 import { useApp } from '../context/AppContext';
 import { EXERCISES, getExerciseById } from '../data/exercises';
+import { DIFFICULTY_LABELS, EQUIPMENT_LABELS } from '../services/exerciseLabels';
 import { borders, radii, spacing, typography } from '../theme/tokens';
 import { Exercise, MuscleGroup } from '../types';
 
@@ -67,7 +69,7 @@ export default function ExerciseLibraryScreen() {
           styles.card,
           {
             backgroundColor: themeColors.surface,
-            borderColor: expanded ? themeColors.primary : themeColors.borderSubtle,
+            borderColor: expanded ? themeColors.border : themeColors.borderSubtle,
           },
         ]}
       >
@@ -86,43 +88,23 @@ export default function ExerciseLibraryScreen() {
               {item.name}
             </Text>
             <View style={styles.metaRow}>
-              <View
-                style={[
-                  styles.muscleTag,
-                  { backgroundColor: themeColors.primarySoft },
-                ]}
-              >
-                <Text style={[typography.labelSm, { color: themeColors.primary }]}>
-                  {item.primaryMuscle}
-                </Text>
-              </View>
-              <Text style={[typography.caption, { color: themeColors.textSecondary }]}>
-                {item.difficulty} •{' '}
+              <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
+                {item.primaryMuscle}, {DIFFICULTY_LABELS[item.difficulty] ?? item.difficulty}
                 {item.equipments.includes('nenhum')
-                  ? 'Sem equipamento'
-                  : item.equipments.join(', ')}
+                  ? ''
+                  : `, com ${item.equipments.map((e) => EQUIPMENT_LABELS[e] ?? e).join(' ou ')}`}
               </Text>
             </View>
           </View>
-          <View
-            style={[
-              styles.chevronCircle,
-              {
-                backgroundColor: themeColors.surfaceElevated,
-                borderColor: themeColors.borderSubtle,
-              },
-            ]}
-          >
-            <Ionicons
-              name={expanded ? 'chevron-up' : 'chevron-down'}
-              size={18}
-              color={expanded ? themeColors.primary : themeColors.textSecondary}
-            />
-          </View>
+          <Ionicons
+            name={expanded ? 'chevron-up' : 'chevron-down'}
+            size={18}
+            color={themeColors.textMuted}
+          />
         </Pressable>
 
         {expanded && (
-          <View
+          <Reveal
             style={[
               styles.details,
               { borderTopColor: themeColors.borderSubtle },
@@ -131,7 +113,7 @@ export default function ExerciseLibraryScreen() {
             <ExerciseIllustration
               illustrationKey={item.illustrationKey}
               exerciseName={item.name}
-              size={172}
+              size={244}
             />
             {item.secondaryMuscles.length > 0 && (
               <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
@@ -141,15 +123,15 @@ export default function ExerciseLibraryScreen() {
             <Text
               style={[
                 typography.kicker,
-                { color: themeColors.primary, marginTop: spacing.xs },
+                { color: themeColors.textSecondary, marginTop: spacing.xs },
               ]}
             >
-              EXECUÇÃO
+              Como executar
             </Text>
             {item.instructions.map((step, idx) => (
               <View key={idx} style={styles.stepRow}>
-                <Text style={[typography.metricSm, { color: themeColors.primary, width: 22 }]}>
-                  {String(idx + 1).padStart(2, '0')}
+                <Text style={[typography.metricSm, { color: themeColors.textSecondary, width: 22 }]}>
+                  {String(idx + 1)}
                 </Text>
                 <Text
                   style={[
@@ -171,7 +153,7 @@ export default function ExerciseLibraryScreen() {
                 Alternativas: {altNames.join(', ')}
               </Text>
             )}
-          </View>
+          </Reveal>
         )}
       </View>
     );
@@ -200,7 +182,7 @@ export default function ExerciseLibraryScreen() {
           <TextInput
             value={search}
             onChangeText={setSearch}
-            placeholder="Buscar exercício ou músculo..."
+            placeholder="Buscar exercício ou músculo"
             placeholderTextColor={themeColors.textMuted}
             style={[
               styles.searchInput,
@@ -213,7 +195,7 @@ export default function ExerciseLibraryScreen() {
             <MotionPressable
               preset="iconAction"
               haptic="selection"
-              borderRadius={radii.pill}
+              borderRadius={radii.sm}
               onPress={() => setSearch('')}
               contentStyle={styles.clearSearchBtn}
               accessibilityRole="button"
@@ -236,7 +218,7 @@ export default function ExerciseLibraryScreen() {
           <MotionPressable
             preset="chip"
             haptic="selection"
-            borderRadius={radii.pill}
+            borderRadius={radii.sm}
             onPress={() => setOnlyNoEquipment((v) => !v)}
             contentStyle={[
               styles.chip,
@@ -273,7 +255,7 @@ export default function ExerciseLibraryScreen() {
                 key={m}
                 preset="chip"
                 haptic="selection"
-                borderRadius={radii.pill}
+                borderRadius={radii.sm}
                 onPress={() => setSelectedMuscle(m)}
                 contentStyle={[
                   styles.chip,
@@ -307,7 +289,7 @@ export default function ExerciseLibraryScreen() {
         </ScrollView>
 
         <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
-          {filtered.length} {filtered.length === 1 ? 'EXERCÍCIO' : 'EXERCÍCIOS'}
+          {filtered.length} {filtered.length === 1 ? 'exercício' : 'exercícios'}
         </Text>
       </View>
 
@@ -329,7 +311,7 @@ export default function ExerciseLibraryScreen() {
                 { color: themeColors.textSecondary, textAlign: 'center' },
               ]}
             >
-              Nenhum exercício encontrado com esses filtros.
+              Nenhum exercício com esses filtros
             </Text>
             <MotionPressable
               preset="primaryCta"
@@ -381,7 +363,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    minHeight: 46,
+    minHeight: 44,
   },
   clearSearchBtn: {
     width: 32,
@@ -395,7 +377,7 @@ const styles = StyleSheet.create({
   },
   chip: {
     minHeight: 38,
-    borderRadius: radii.pill,
+    borderRadius: radii.sm,
     borderWidth: borders.thin,
     paddingHorizontal: spacing.md,
     alignItems: 'center',
@@ -423,19 +405,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: spacing.xs,
-  },
-  muscleTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radii.xs,
-  },
-  chevronCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: radii.pill,
-    borderWidth: borders.thin,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   details: {
     borderTopWidth: borders.thin,

@@ -162,9 +162,6 @@ export const ProfileForm: React.FC<Props> = ({
     >
       {/* Dados corporais */}
       <View style={cardSurface}>
-        <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
-          Biometria
-        </Text>
         <Text
           style={[typography.titleMd, { color: themeColors.textPrimary }]}
           accessibilityRole="header"
@@ -276,9 +273,6 @@ export const ProfileForm: React.FC<Props> = ({
 
       {/* Nível */}
       <View style={cardSurface}>
-        <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
-          Experiência
-        </Text>
         <Text
           style={[typography.titleMd, { color: themeColors.textPrimary }]}
           accessibilityRole="header"
@@ -314,7 +308,7 @@ export const ProfileForm: React.FC<Props> = ({
                   {item.desc}
                 </Text>
               </View>
-              {active && <Ionicons name="checkmark-circle" size={22} color={themeColors.primary} />}
+              {active && <Ionicons name="checkmark-circle" size={22} color={themeColors.textSecondary} />}
             </MotionPressable>
           );
         })}
@@ -322,9 +316,6 @@ export const ProfileForm: React.FC<Props> = ({
 
       {/* Objetivo */}
       <View style={cardSurface}>
-        <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
-          Meta
-        </Text>
         <Text
           style={[typography.titleMd, { color: themeColors.textPrimary }]}
           accessibilityRole="header"
@@ -367,9 +358,6 @@ export const ProfileForm: React.FC<Props> = ({
 
       {/* Tempo disponível */}
       <View style={cardSurface}>
-        <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
-          Duração
-        </Text>
         <Text
           style={[typography.titleMd, { color: themeColors.textPrimary }]}
           accessibilityRole="header"
@@ -412,9 +400,6 @@ export const ProfileForm: React.FC<Props> = ({
 
       {/* Equipamentos */}
       <View style={cardSurface}>
-        <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
-          Estrutura
-        </Text>
         <Text
           style={[typography.titleMd, { color: themeColors.textPrimary }]}
           accessibilityRole="header"
@@ -468,7 +453,7 @@ export const ProfileForm: React.FC<Props> = ({
         accessibilityRole="button"
       >
         <Text style={[typography.labelLg, { color: themeColors.primaryContrast }]}>
-          {isSubmitting ? 'GERANDO TREINO...' : submitLabel}
+          {isSubmitting ? 'Gerando treino' : submitLabel}
         </Text>
       </MotionPressable>
     </ScrollView>
@@ -514,14 +499,14 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   chip: {
-    minHeight: 46,
+    minHeight: 44,
     borderWidth: borders.thin,
     paddingHorizontal: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   optionRow: {
-    minHeight: 58,
+    minHeight: 60,
     borderWidth: borders.thin,
     padding: spacing.md,
     flexDirection: 'row',
@@ -529,7 +514,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   submitBtn: {
-    minHeight: 54,
+    minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: spacing.xs,

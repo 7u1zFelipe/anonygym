@@ -11,6 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { getExerciseById } from '../data/exercises';
 import { findExerciseAlternatives } from '../services/workoutGenerator';
+import { DIFFICULTY_LABELS } from '../services/exerciseLabels';
 import { borders, radii, spacing, typography } from '../theme/tokens';
 import { MotionPressable } from './MotionPressable';
 
@@ -72,7 +73,7 @@ export const ExerciseSubstitutionModal: React.FC<Props> = ({
 
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
-              <Text style={[typography.kicker, { color: themeColors.primary }]}>
+              <Text style={[typography.kicker, { color: themeColors.textSecondary }]}>
                 Alternativas equivalentes
               </Text>
               <Text
@@ -202,14 +203,14 @@ export const ExerciseSubstitutionModal: React.FC<Props> = ({
                     },
                   ]}
                   accessibilityRole="button"
-                  accessibilityLabel={`Substituir por ${alt.name}, dificuldade ${alt.difficulty}`}
+                  accessibilityLabel={`Substituir por ${alt.name}, dificuldade ${DIFFICULTY_LABELS[alt.difficulty] ?? alt.difficulty}`}
                 >
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
                       {alt.name}
                     </Text>
                     <Text style={[typography.metricSm, { color: themeColors.textSecondary }]}>
-                      {alt.primaryMuscle} · {alt.difficulty} ·{' '}
+                      {alt.primaryMuscle} · {DIFFICULTY_LABELS[alt.difficulty] ?? alt.difficulty} ·{' '}
                       {alt.isTimeBased
                         ? `${alt.defaultDurationSec}s`
                         : `${alt.defaultReps} reps`}
@@ -218,10 +219,10 @@ export const ExerciseSubstitutionModal: React.FC<Props> = ({
                   <View
                     style={[
                       styles.swapBadge,
-                      { backgroundColor: themeColors.primarySoft },
+                      { backgroundColor: themeColors.surfaceElevated },
                     ]}
                   >
-                    <Ionicons name="swap-horizontal" size={18} color={themeColors.primary} />
+                    <Ionicons name="swap-horizontal" size={18} color={themeColors.textSecondary} />
                   </View>
                 </MotionPressable>
               ))

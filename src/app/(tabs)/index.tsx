@@ -9,11 +9,13 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { ExerciseIllustration } from '../../components/ExerciseIllustration';
 import { ChooseWorkoutModal } from '../../components/ChooseWorkoutModal';
 import {
   ExerciseLedgerItem,
   IndexedExerciseList,
 } from '../../components/IndexedExerciseRow';
+import { ChalkTally, Reveal } from '../../components/Motion';
 import { MotionPressable } from '../../components/MotionPressable';
 import { useApp } from '../../context/AppContext';
 import { getExerciseById } from '../../data/exercises';
@@ -25,15 +27,14 @@ import { recalculateDayEstimatedMinutes } from '../../services/workoutGenerator'
 import {
   addDaysToDateKey,
   formatDurationReadable,
-  formatReadableDatePT,
-  getGreetingPT,
+  getTodayHeadingPT,
   getWeekdayNamePT,
   getWeekdayShortPT,
   getWeekStartDateKey,
   toLocalDateKey,
 } from '../../services/dateUtils';
 import { buildHistoryMap, getCalendarDayStatus } from '../../services/statsAndCalendar';
-import { borders, elevation, radii, spacing, typography } from '../../theme/tokens';
+import { borders, elevation, fonts, radii, spacing, typography } from '../../theme/tokens';
 import { DayPlan } from '../../types';
 
 export default function HomeScreen() {
@@ -64,7 +65,7 @@ export default function HomeScreen() {
   const isCompletedToday = !!todayHistory;
   const hasActiveToday = activeSession?.dateKey === todayKey;
 
-  const greeting = getGreetingPT(now, isCompletedToday, isRestDay && !hasActiveToday);
+  const greeting = getTodayHeadingPT(now, isCompletedToday, isRestDay && !hasActiveToday);
   const activeDoneSets = useMemo(() => {
     if (!hasActiveToday || !activeSession) return 0;
     return Object.values(activeSession.completedSetsByExercise).reduce(
@@ -294,9 +295,18 @@ export default function HomeScreen() {
           ? `${item.sets}×${item.durationSec}s`
           : `${item.sets}×${item.reps}`,
         completed: hasActiveToday && doneSets >= item.sets,
+        sets: hasActiveToday ? { done: doneSets, total: item.sets } : undefined,
       };
     });
   }, [hasActiveToday, activeSession, todayPlan]);
+
+  // Next unfinished exercise of the session, or the one that opens today's workout.
+  const featuredExercise = useMemo(() => {
+    const planned = hasActiveToday ? activeSession.exercises : todayPlan?.exercises ?? [];
+    const nextIdx = ledgerItems.findIndex((item) => !item.completed);
+    const next = planned[Math.max(0, nextIdx)];
+    return next ? getExerciseById(next.exerciseId) : undefined;
+  }, [hasActiveToday, activeSession, todayPlan, ledgerItems]);
 
   const cardElevation = settings.theme === 'light' ? elevation.sm : elevation.none;
   const heroAccentColor = isCompletedToday
@@ -313,24 +323,17 @@ export default function HomeScreen() {
       ]}
     >
       <ScrollView contentContainerStyle={styles.container}>
-        {/* Editorial Greeting Header */}
-        <View style={styles.greetingBlock}>
-          <View style={styles.kickerRow}>
-            <View style={[styles.kickerDash, { backgroundColor: themeColors.primary }]} />
-            <Text style={[typography.kicker, { color: themeColors.primary }]}>
-              {formatReadableDatePT(now)}
-            </Text>
-          </View>
+        <Reveal style={styles.greetingBlock}>
           <Text
             style={[typography.displaySm, { color: themeColors.textPrimary }]}
             accessibilityRole="header"
           >
             {greeting.title}
           </Text>
-          <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
+          <Text style={[typography.bodyLg, { color: themeColors.textSecondary }]}>
             {greeting.subtitle}
           </Text>
-        </View>
+        </Reveal>
 
         {/* Non-blocking notification permission banner */}
         {!notificationGranted && (
@@ -342,22 +345,23 @@ export default function HomeScreen() {
             contentStyle={[
               styles.banner,
               {
-                backgroundColor: themeColors.warningSoft,
-                borderColor: themeColors.warning,
+                backgroundColor: themeColors.surface,
+                borderColor: themeColors.borderSubtle,
               },
             ]}
             accessibilityRole="button"
             accessibilityLabel="Ativar notificações para avisos de descanso em segundo plano"
           >
-            <Ionicons name="notifications-outline" size={20} color={themeColors.warning} />
+            <Ionicons name="notifications-outline" size={20} color={themeColors.textSecondary} />
             <Text style={[typography.bodyMd, { color: themeColors.textPrimary, flex: 1 }]}>
-              Ative as notificações para receber o alerta do cronômetro com a tela bloqueada.
+              Receba o aviso de descanso com a tela bloqueada
             </Text>
-            <Text style={[typography.labelSm, { color: themeColors.warning }]}>Ativar</Text>
+            <Text style={[typography.labelSm, { color: themeColors.textPrimary }]}>Ativar</Text>
           </MotionPressable>
         )}
 
         {/* Today's Hero Card or Rest Day Card */}
+        <Reveal order={1}>
         {isRestDay && !hasActiveToday && !isCompletedToday ? (
           <View
             style={[
@@ -369,19 +373,9 @@ export default function HomeScreen() {
               },
             ]}
           >
-            <View style={[styles.heroAccentBar, { backgroundColor: themeColors.restDay }]} />
             <View style={styles.heroBody}>
-              <View style={styles.cardHeaderRow}>
-                <View style={[styles.pill, { backgroundColor: themeColors.restDaySoft }]}>
-                  <Ionicons name="bed-outline" size={14} color={themeColors.restDay} />
-                  <Text style={[typography.kicker, { color: themeColors.restDay }]}>
-                    Descanso programado
-                  </Text>
-                </View>
-              </View>
-
               <Text style={[typography.titleLg, { color: themeColors.textPrimary }]}>
-                Recuperação Muscular
+                Recuperação muscular
               </Text>
               <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
                 {dayOfWeek === 0
@@ -416,7 +410,7 @@ export default function HomeScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="Escolher outro treino da semana para fazer hoje"
                 >
-                  <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                  <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
                     Escolher outro treino mesmo assim
                   </Text>
                 </MotionPressable>
@@ -429,63 +423,47 @@ export default function HomeScreen() {
               styles.heroCard,
               cardElevation,
               {
-                backgroundColor: isCompletedToday
-                  ? themeColors.surface
-                  : themeColors.surfaceAccent,
-                borderColor: isCompletedToday
-                  ? themeColors.success
-                  : themeColors.borderSubtle,
+                backgroundColor: themeColors.surface,
+                borderColor: themeColors.borderSubtle,
               },
             ]}
           >
-            <View style={[styles.heroAccentBar, { backgroundColor: heroAccentColor }]} />
             <View style={styles.heroBody}>
               <View style={styles.cardHeaderRow}>
-                <View
-                  style={[
-                    styles.pill,
-                    {
-                      backgroundColor: isCompletedToday
-                        ? themeColors.successSoft
-                        : hasActiveToday
-                        ? themeColors.warningSoft
-                        : themeColors.primarySoft,
-                    },
-                  ]}
-                >
-                  <View
-                    style={[styles.pillDot, { backgroundColor: heroAccentColor }]}
-                  />
-                  <Text style={[typography.kicker, { color: heroAccentColor }]}>
+                <View style={styles.statusRow}>
+                  {(isCompletedToday || hasActiveToday) && (
+                    <View style={[styles.pillDot, { backgroundColor: heroAccentColor }]} />
+                  )}
+                  <Text style={[typography.kicker, { color: themeColors.textSecondary }]}>
                     {isCompletedToday
                       ? 'Concluído hoje'
                       : hasActiveToday
-                      ? `Em andamento · ${activeDoneSets}/${activeTotalSets}`
+                      ? `Em andamento, ${activeDoneSets} de ${activeTotalSets} séries`
                       : 'Treino de hoje'}
                   </Text>
                 </View>
 
                 <Text style={[typography.metricSm, { color: themeColors.textSecondary }]}>
-                  {displayedExercisesCount} EX
+                  {displayedExercisesCount} {displayedExercisesCount === 1 ? 'exercício' : 'exercícios'}
                   {!isCompletedToday && todayPlan && !hasActiveToday
-                    ? ` · ~${todayPlan.estimatedMinutes} MIN`
+                    ? ` · ${todayPlan.estimatedMinutes} min`
                     : ''}
                 </Text>
               </View>
 
               {isDisplayedAdHocCustom ? (
-                <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
                   {isCompletedToday
                     ? 'Treino personalizado · concluído hoje'
                     : 'Treino personalizado · fazendo hoje'}
                 </Text>
               ) : isDifferentDayWorkout ? (
-                <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
                   Treino de {getWeekdayNamePT(displayedOriginDow)} ·{' '}
                   {isCompletedToday ? 'concluído hoje' : 'fazendo hoje'}
                 </Text>
               ) : isDisplayedCustom ? (
-                <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
                   Treino personalizado
                 </Text>
               ) : null}
@@ -494,32 +472,23 @@ export default function HomeScreen() {
                 {displayedTitle}
               </Text>
 
-              {/* Muscle group chips */}
-              <View style={styles.muscleRow}>
-                {displayedMuscles.map((muscle) => (
-                  <View
-                    key={muscle}
-                    style={[
-                      styles.muscleChip,
-                      {
-                        backgroundColor: themeColors.surface,
-                        borderColor: themeColors.borderSubtle,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        typography.caption,
-                        { color: themeColors.textPrimary, fontWeight: '700' },
-                      ]}
-                    >
-                      {muscle}
-                    </Text>
-                  </View>
-                ))}
-              </View>
+              <Text style={[typography.bodyMd, styles.muscles, { color: themeColors.textSecondary }]}>
+                {displayedMuscles.join(', ')}
+              </Text>
 
-              {/* Full numbered exercise list (01, 02, 03...) */}
+              {/* The next movement, performed by the athlete */}
+              {!isCompletedToday && featuredExercise && (
+                <Reveal key={featuredExercise.id} order={2}>
+                  <ExerciseIllustration
+                    illustrationKey={featuredExercise.illustrationKey}
+                    exerciseName={featuredExercise.name}
+                    size={208}
+                    paused={chooseModalVisible}
+                    showCaption={false}
+                  />
+                </Reveal>
+              )}
+
               {!isCompletedToday && <IndexedExerciseList items={ledgerItems} />}
 
               {isCompletedToday ? (
@@ -529,7 +498,7 @@ export default function HomeScreen() {
                     <Text
                       style={[
                         typography.bodyMd,
-                        { color: themeColors.success, fontWeight: '600' },
+                        { color: themeColors.success, fontFamily: fonts.medium },
                       ]}
                     >
                       Duração registrada: {formatDurationReadable(todayHistory.durationSec)}
@@ -551,7 +520,7 @@ export default function HomeScreen() {
                       accessibilityRole="button"
                     >
                       <Text style={[typography.labelLg, { color: themeColors.textPrimary }]}>
-                        VER NO CALENDÁRIO
+                        Ver no calendário
                       </Text>
                     </MotionPressable>
                     <MotionPressable
@@ -568,7 +537,7 @@ export default function HomeScreen() {
                       accessibilityRole="button"
                       accessibilityLabel="Escolher outro treino da semana"
                     >
-                      <Ionicons name="swap-horizontal" size={22} color={themeColors.primary} />
+                      <Ionicons name="swap-horizontal" size={22} color={themeColors.textSecondary} />
                     </MotionPressable>
                   </View>
                 </View>
@@ -609,7 +578,7 @@ export default function HomeScreen() {
                     accessibilityRole="button"
                     accessibilityLabel="Escolher outro treino da semana para fazer hoje"
                   >
-                    <Ionicons name="swap-horizontal" size={22} color={themeColors.primary} />
+                    <Ionicons name="swap-horizontal" size={22} color={themeColors.textSecondary} />
                   </MotionPressable>
 
                   {hasActiveToday && (
@@ -636,9 +605,11 @@ export default function HomeScreen() {
             </View>
           </View>
         ) : null}
+        </Reveal>
 
-        {/* Tactile Weekly Overview Strip (Seg–Dom) */}
-        <View
+        {/* Weekly overview, Monday to Sunday */}
+        <Reveal
+          order={2}
           style={[
             styles.sectionCard,
             cardElevation,
@@ -653,20 +624,28 @@ export default function HomeScreen() {
               Sua semana
             </Text>
             <View style={styles.weekHeaderRight}>
-              <Text style={[typography.metricSm, { color: themeColors.primary }]}>
-                {completedInWeekCount}/{scheduledTrainingDaysCount}
-              </Text>
+              <View
+                accessible
+                accessibilityLabel={`${completedInWeekCount} de ${scheduledTrainingDaysCount} treinos feitos na semana`}
+              >
+                <ChalkTally
+                  done={completedInWeekCount}
+                  total={scheduledTrainingDaysCount}
+                  color={themeColors.textPrimary}
+                  mutedColor={themeColors.border}
+                />
+              </View>
               <MotionPressable
                 preset="chip"
                 sound="click"
                 haptic="selection"
-                borderRadius={radii.pill}
+                borderRadius={radii.sm}
                 hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                 onPress={() => router.push('/my-workouts?tab=week')}
                 contentStyle={[
                   styles.weekEditPill,
                   {
-                    backgroundColor: themeColors.primarySoft,
+                    backgroundColor: themeColors.surfaceElevated,
                   },
                 ]}
                 accessibilityRole="button"
@@ -675,10 +654,10 @@ export default function HomeScreen() {
                 <Ionicons
                   name="create-outline"
                   size={13}
-                  color={themeColors.primary}
+                  color={themeColors.textSecondary}
                   importantForAccessibility="no"
                 />
-                <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
                   Montar
                 </Text>
               </MotionPressable>
@@ -692,10 +671,7 @@ export default function HomeScreen() {
                 style={[
                   styles.weekDayCell,
                   {
-                    backgroundColor: item.isToday
-                      ? themeColors.surfaceAccent
-                      : themeColors.surfaceElevated,
-                    borderColor: item.isToday ? themeColors.primary : 'transparent',
+                    backgroundColor: item.isToday ? themeColors.surfaceElevated : 'transparent',
                   },
                 ]}
               >
@@ -703,10 +679,8 @@ export default function HomeScreen() {
                   style={[
                     typography.caption,
                     {
-                      color: item.isToday
-                        ? themeColors.primary
-                        : themeColors.textSecondary,
-                      fontWeight: item.isToday ? '800' : '600',
+                      color: item.isToday ? themeColors.textPrimary : themeColors.textMuted,
+                      fontFamily: item.isToday ? fonts.semibold : fonts.medium,
                     },
                   ]}
                 >
@@ -747,10 +721,10 @@ export default function HomeScreen() {
                   <View
                     style={[
                       styles.weekStatusCircle,
-                      { backgroundColor: themeColors.dangerSoft },
+                      { backgroundColor: themeColors.restDaySoft },
                     ]}
                   >
-                    <Ionicons name="close" size={12} color={themeColors.danger} />
+                    <Ionicons name="close" size={12} color={themeColors.textMuted} />
                   </View>
                 ) : item.status === 'rest' ? (
                   <View
@@ -780,7 +754,7 @@ export default function HomeScreen() {
               </View>
             ))}
           </View>
-        </View>
+        </Reveal>
 
         {/* Quick Shortcut to Custom Workouts & Weekly Builder */}
         <MotionPressable
@@ -799,23 +773,16 @@ export default function HomeScreen() {
           accessibilityRole="button"
           accessibilityLabel="Abrir Meus Treinos e Montar Semana"
         >
-          <View
-            style={[
-              styles.squircleIcon,
-              { backgroundColor: themeColors.primarySoft },
-            ]}
-          >
-            <Ionicons name="create-outline" size={22} color={themeColors.primary} />
-          </View>
+          <Ionicons name="create-outline" size={20} color={themeColors.textSecondary} />
           <View style={{ flex: 1 }}>
             <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
-              Meus Treinos & Semana
+              Meus treinos e semana
             </Text>
             <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
               {customWorkouts.length > 0
                 ? `${customWorkouts.length} ${
                     customWorkouts.length === 1 ? 'treino criado' : 'treinos criados'
-                  } · Personalize qualquer dia`
+                  } para usar em qualquer dia`
                 : 'Crie seus próprios treinos e monte sua semana'}
             </Text>
           </View>
@@ -839,17 +806,10 @@ export default function HomeScreen() {
           accessibilityRole="button"
           accessibilityLabel="Abrir biblioteca de exercícios"
         >
-          <View
-            style={[
-              styles.squircleIcon,
-              { backgroundColor: themeColors.primarySoft },
-            ]}
-          >
-            <Ionicons name="book-outline" size={22} color={themeColors.primary} />
-          </View>
+          <Ionicons name="book-outline" size={20} color={themeColors.textSecondary} />
           <View style={{ flex: 1 }}>
             <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
-              Biblioteca de Exercícios
+              Biblioteca de exercícios
             </Text>
             <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
               Animações, execução e alternativas sem equipamentos
@@ -877,6 +837,7 @@ const styles = StyleSheet.create({
   container: {
     padding: spacing.md,
     gap: spacing.md,
+    paddingTop: spacing.xl,
     paddingBottom: spacing.xxl,
     maxWidth: 640,
     width: '100%',
@@ -884,17 +845,6 @@ const styles = StyleSheet.create({
   },
   greetingBlock: {
     gap: 4,
-  },
-  kickerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    marginBottom: 2,
-  },
-  kickerDash: {
-    width: 14,
-    height: 3,
-    borderRadius: radii.pill,
   },
   banner: {
     borderWidth: borders.thin,
@@ -909,10 +859,6 @@ const styles = StyleSheet.create({
     borderWidth: borders.thin,
     overflow: 'hidden',
   },
-  heroAccentBar: {
-    height: borders.accentBar,
-    width: '100%',
-  },
   heroBody: {
     padding: spacing.lg,
     gap: spacing.md,
@@ -924,29 +870,18 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.xs,
   },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
-    borderRadius: radii.pill,
-  },
   pillDot: {
     width: 6,
     height: 6,
     borderRadius: radii.pill,
   },
-  muscleRow: {
+  statusRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: spacing.xs,
   },
-  muscleChip: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
-    borderRadius: radii.xs,
-    borderWidth: borders.thin,
+  muscles: {
+    marginTop: -spacing.sm,
   },
   iconActionsRow: {
     flexDirection: 'row',
@@ -954,7 +889,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   iconPrimaryBtn: {
-    minHeight: 54,
+    minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1009,21 +944,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 6,
+    paddingVertical: 8,
     minHeight: 36,
   },
   weekStrip: {
     flexDirection: 'row',
-    gap: 5,
+    gap: 4,
   },
   weekDayCell: {
     flex: 1,
     minHeight: 64,
     borderRadius: radii.md,
-    borderWidth: borders.focus,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
   },
   weekStatusCircle: {
     width: 24,
@@ -1048,13 +982,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: 74,
-  },
-  squircleIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
+    minHeight: 76,
   },
 });

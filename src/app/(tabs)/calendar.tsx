@@ -20,7 +20,7 @@ import {
   buildHistoryMap,
   getCalendarDayStatus,
 } from '../../services/statsAndCalendar';
-import { borders, elevation, radii, spacing, typography } from '../../theme/tokens';
+import { borders, elevation, fonts, radii, spacing, typography } from '../../theme/tokens';
 
 type CalendarDayStatus = ReturnType<typeof getCalendarDayStatus>;
 
@@ -89,7 +89,7 @@ const CalendarDayCell = React.memo<CalendarDayCellProps>(function CalendarDayCel
             typography.metricSm,
             {
               color: textColor,
-              fontWeight: isToday || isSelected ? '800' : '600',
+              fontFamily: isToday || isSelected ? fonts.semibold : fonts.medium,
             },
           ]}
         >
@@ -192,9 +192,6 @@ export default function CalendarScreen() {
     >
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.headerBlock}>
-          <Text style={[typography.kicker, { color: themeColors.primary }]}>
-            Consistência
-          </Text>
           <Text
             style={[typography.displaySm, { color: themeColors.textPrimary }]}
             accessibilityRole="header"
@@ -309,7 +306,7 @@ export default function CalendarScreen() {
                 status === 'completed'
                   ? themeColors.success
                   : status === 'missed'
-                  ? themeColors.danger
+                  ? themeColors.border
                   : status === 'rest'
                   ? themeColors.restDay
                   : null;
@@ -353,7 +350,7 @@ export default function CalendarScreen() {
               </Text>
             </View>
             <View style={styles.legendItem}>
-              <View style={[styles.cellDot, { backgroundColor: themeColors.danger }]} />
+              <View style={[styles.cellDot, { backgroundColor: themeColors.border }]} />
               <Text style={[typography.caption, { color: themeColors.textSecondary }]}>
                 Não realizado
               </Text>
@@ -382,21 +379,7 @@ export default function CalendarScreen() {
               </Text>
             </View>
 
-            <View
-              style={[
-                styles.statusBadge,
-                {
-                  backgroundColor:
-                    selectedStatus === 'completed'
-                      ? themeColors.successSoft
-                      : selectedStatus === 'rest'
-                      ? themeColors.restDaySoft
-                      : selectedStatus === 'missed'
-                      ? themeColors.dangerSoft
-                      : themeColors.surfaceElevated,
-                },
-              ]}
-            >
+            <View>
               <Text
                 style={[
                   typography.kicker,
@@ -473,13 +456,14 @@ const styles = StyleSheet.create({
   container: {
     padding: spacing.md,
     gap: spacing.md,
+    paddingTop: spacing.xl,
     paddingBottom: spacing.xxl,
     maxWidth: 640,
     width: '100%',
     alignSelf: 'center',
   },
   headerBlock: {
-    gap: 2,
+    gap: 4,
   },
   calendarCard: {
     borderRadius: radii.xl,
@@ -514,7 +498,7 @@ const styles = StyleSheet.create({
   },
   dayCellSlot: {
     width: '14.285%',
-    padding: 2,
+    padding: 4,
     alignItems: 'center',
   },
   dayCell: {
@@ -524,7 +508,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+    gap: 4,
   },
   indicatorSlot: {
     height: 6,
@@ -552,7 +536,7 @@ const styles = StyleSheet.create({
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   detailCard: {
     borderRadius: radii.xl,
@@ -566,10 +550,5 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     flexWrap: 'wrap',
     gap: spacing.xs,
-  },
-  statusBadge: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
-    borderRadius: radii.pill,
   },
 });

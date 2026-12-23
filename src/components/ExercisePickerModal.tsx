@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { EXERCISES } from '../data/exercises';
+import { EQUIPMENT_LABELS } from '../services/exerciseLabels';
 import { borders, elevation, radii, spacing, typography } from '../theme/tokens';
 import { Exercise, MuscleGroup } from '../types';
 import { ExerciseIllustration } from './ExerciseIllustration';
@@ -173,23 +174,15 @@ const ExercisePickerInner: React.FC<Omit<Props, 'visible'>> = ({
                 {item.name}
               </Text>
               <View style={styles.metaRow}>
-                <View
-                  style={[
-                    styles.muscleTag,
-                    { backgroundColor: themeColors.primarySoft },
-                  ]}
-                >
-                  <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                <View>
+                  <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
                     {item.primaryMuscle}
                   </Text>
                 </View>
 
                 {alreadyCount > 0 && (
                   <View
-                    style={[
-                      styles.alreadyTag,
-                      { backgroundColor: themeColors.successSoft },
-                    ]}
+                    style={styles.alreadyTag}
                   >
                     <Ionicons
                       name="checkmark-circle"
@@ -209,7 +202,7 @@ const ExercisePickerInner: React.FC<Omit<Props, 'visible'>> = ({
                 >
                   {item.equipments.includes('nenhum')
                     ? 'Sem equipamento'
-                    : item.equipments.join(', ')}
+                    : item.equipments.map((e) => EQUIPMENT_LABELS[e] ?? e).join(', ')}
                 </Text>
               </View>
             </View>
@@ -277,10 +270,10 @@ const ExercisePickerInner: React.FC<Omit<Props, 'visible'>> = ({
   const selectedCount = selectedQueue.length;
   const confirmLabel =
     selectedCount === 0
-      ? 'SELECIONE EXERCÍCIOS'
+      ? 'Selecione exercícios'
       : selectedCount === 1
-      ? 'ADICIONAR 1 EXERCÍCIO'
-      : `ADICIONAR (${selectedCount}) NA ORDEM`;
+      ? 'Adicionar 1 exercício'
+      : `Adicionar ${selectedCount} na ordem`;
 
   return (
     <View style={[styles.backdrop, { backgroundColor: themeColors.backdrop }]}>
@@ -309,7 +302,7 @@ const ExercisePickerInner: React.FC<Omit<Props, 'visible'>> = ({
         {/* Sheet Header */}
         <View style={styles.header}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[typography.kicker, { color: themeColors.primary }]}>
+            <Text style={[typography.kicker, { color: themeColors.textSecondary }]}>
               Catálogo
             </Text>
             <Text
@@ -375,7 +368,7 @@ const ExercisePickerInner: React.FC<Omit<Props, 'visible'>> = ({
               <MotionPressable
                 preset="iconAction"
                 haptic="selection"
-                borderRadius={radii.pill}
+                borderRadius={radii.sm}
                 onPress={() => setSearch('')}
                 contentStyle={styles.clearSearchBtn}
                 accessibilityRole="button"
@@ -395,7 +388,7 @@ const ExercisePickerInner: React.FC<Omit<Props, 'visible'>> = ({
             <MotionPressable
               preset="chip"
               haptic="selection"
-              borderRadius={radii.pill}
+              borderRadius={radii.sm}
               onPress={() => setOnlyNoEquipment((v) => !v)}
               contentStyle={[
                 styles.filterPill,
@@ -432,7 +425,7 @@ const ExercisePickerInner: React.FC<Omit<Props, 'visible'>> = ({
                   key={muscle}
                   preset="chip"
                   haptic="selection"
-                  borderRadius={radii.pill}
+                  borderRadius={radii.sm}
                   onPress={() => setSelectedMuscle(muscle)}
                   contentStyle={[
                     styles.filterPill,
@@ -478,7 +471,7 @@ const ExercisePickerInner: React.FC<Omit<Props, 'visible'>> = ({
                 accessibilityRole="button"
                 accessibilityLabel="Limpar seleção atual"
               >
-                <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
                   Limpar fila ({selectedCount})
                 </Text>
               </MotionPressable>
@@ -527,7 +520,7 @@ const ExercisePickerInner: React.FC<Omit<Props, 'visible'>> = ({
                 ]}
                 accessibilityRole="button"
               >
-                <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
                   Limpar filtros
                 </Text>
               </MotionPressable>
@@ -663,7 +656,7 @@ const styles = StyleSheet.create({
   },
   filterScroll: {
     gap: spacing.xs,
-    paddingVertical: 2,
+    paddingVertical: 4,
   },
   filterPill: {
     minHeight: 44,
@@ -720,19 +713,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 6,
-  },
-  muscleTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radii.xs,
+    gap: 8,
   },
   alreadyTag: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingVertical: 4,
     borderRadius: radii.xs,
   },
   previewBtn: {

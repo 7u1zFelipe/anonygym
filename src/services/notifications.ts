@@ -62,7 +62,7 @@ export async function scheduleRestNotification(
 
     const id = await Notifications.scheduleNotificationAsync({
       content: {
-        title: 'Descanso finalizado!',
+        title: 'Descanso finalizado',
         body: exerciseName
           ? `Volte para: ${exerciseName}.`
           : 'Hora de voltar para a próxima série.',

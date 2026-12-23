@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   BackHandler,
@@ -13,11 +13,12 @@ import { router } from 'expo-router';
 import { ExerciseIllustration } from '../components/ExerciseIllustration';
 import { ExerciseSubstitutionModal } from '../components/ExerciseSubstitutionModal';
 import { MetricStrip } from '../components/MetricStrip';
+import { ChalkTally, DrawnCheck, ProgressFill, Reveal } from '../components/Motion';
 import { MotionPressable } from '../components/MotionPressable';
 import { RestTimerSheet } from '../components/RestTimerSheet';
 import { useApp } from '../context/AppContext';
 import { getExerciseById } from '../data/exercises';
-import { borders, radii, spacing, typography } from '../theme/tokens';
+import { borders, fonts, radii, spacing, typography } from '../theme/tokens';
 
 export default function WorkoutExecutionScreen() {
   const {
@@ -35,6 +36,17 @@ export default function WorkoutExecutionScreen() {
 
   const totalExercises = activeSession?.exercises.length ?? 0;
   const currentIndex = activeSession?.currentExerciseIndex ?? 0;
+  const [lastIndex, setLastIndex] = useState(currentIndex);
+  const [travel, setTravel] = useState(0);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  // Each exercise starts at the top, where its movement is shown.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [currentIndex]);
+  if (lastIndex !== currentIndex) {
+    setTravel(currentIndex > lastIndex ? 24 : -24);
+    setLastIndex(currentIndex);
+  }
   const currentPlanned = activeSession?.exercises[currentIndex];
   const currentExercise = currentPlanned
     ? getExerciseById(currentPlanned.exerciseId)
@@ -89,7 +101,7 @@ export default function WorkoutExecutionScreen() {
       <SafeAreaView style={[styles.safe, { backgroundColor: themeColors.background }]}>
         <View style={styles.emptyWrap}>
           <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
-            Nenhum treino ativo no momento.
+            Nenhum treino em andamento
           </Text>
           <MotionPressable
             preset="primaryCta"
@@ -101,7 +113,7 @@ export default function WorkoutExecutionScreen() {
             ]}
           >
             <Text style={[typography.labelLg, { color: themeColors.primaryContrast }]}>
-              VOLTAR AO INÍCIO
+              Voltar ao início
             </Text>
           </MotionPressable>
         </View>
@@ -140,9 +152,8 @@ export default function WorkoutExecutionScreen() {
           >
             {activeSession.title}
           </Text>
-          <Text style={[typography.metricSm, { color: themeColors.primary }]}>
-            {String(currentIndex + 1).padStart(2, '0')} /{' '}
-            {String(totalExercises).padStart(2, '0')}
+          <Text style={[typography.metricSm, { color: themeColors.textSecondary }]}>
+            Exercício {currentIndex + 1} de {totalExercises}
           </Text>
         </View>
 
@@ -161,7 +172,7 @@ export default function WorkoutExecutionScreen() {
           accessibilityRole="button"
           accessibilityLabel="Substituir este exercício"
         >
-          <Ionicons name="swap-horizontal" size={20} color={themeColors.primary} />
+          <Ionicons name="swap-horizontal" size={20} color={themeColors.textSecondary} />
         </MotionPressable>
       </View>
 
@@ -172,26 +183,22 @@ export default function WorkoutExecutionScreen() {
           const isComplete = doneCount >= ex.sets;
           const isCurrent = idx === currentIndex;
           return (
-            <View
-              key={`${ex.exerciseId}-${idx}`}
-              style={[
-                styles.segment,
-                {
-                  backgroundColor: isCurrent
-                    ? themeColors.primary
-                    : isComplete
-                    ? themeColors.success
-                    : themeColors.surfaceElevated,
-                },
-              ]}
-            />
+            <View key={`${ex.exerciseId}-${idx}`} style={styles.segment}>
+              <ProgressFill
+                ratio={Math.min(1, doneCount / Math.max(1, ex.sets))}
+                color={isComplete ? themeColors.success : themeColors.primary}
+                trackColor={isCurrent ? themeColors.border : themeColors.surfaceElevated}
+              />
+            </View>
           );
         })}
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Exercise Stage Card */}
-        <View
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.scrollContent}>
+        {/* Exercise stage; slides in from the side you are heading to */}
+        <Reveal
+          key={currentIndex}
+          fromX={travel}
           style={[
             styles.card,
             {
@@ -208,19 +215,12 @@ export default function WorkoutExecutionScreen() {
               {currentExercise.name}
             </Text>
             <View style={styles.muscleTagsRow}>
-              <View
-                style={[
-                  styles.primaryMuscleTag,
-                  { backgroundColor: themeColors.primarySoft },
-                ]}
-              >
-                <Text style={[typography.caption, { color: themeColors.primary, fontWeight: '700' }]}>
-                  {currentExercise.primaryMuscle}
-                </Text>
-              </View>
+              <Text style={[typography.bodyMd, { color: themeColors.primary }]}>
+                {currentExercise.primaryMuscle}
+              </Text>
               {currentExercise.secondaryMuscles.length > 0 && (
-                <Text style={[typography.caption, { color: themeColors.textSecondary }]}>
-                  + {currentExercise.secondaryMuscles.join(', ')}
+                <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
+                  com {currentExercise.secondaryMuscles.join(', ')}
                 </Text>
               )}
             </View>
@@ -247,6 +247,19 @@ export default function WorkoutExecutionScreen() {
             ]}
           />
 
+          <View style={styles.setsHeader}>
+            <Text style={[typography.kicker, { color: themeColors.textSecondary }]}>
+              {completedSetsForCurrent.length} de {currentPlanned.sets} séries feitas
+            </Text>
+            <ChalkTally
+              done={completedSetsForCurrent.length}
+              total={currentPlanned.sets}
+              color={themeColors.textPrimary}
+              mutedColor={themeColors.border}
+              height={20}
+            />
+          </View>
+
           {/* Sets Checklist */}
           <View style={styles.setsList}>
             {Array.from({ length: currentPlanned.sets }, (_, setIdx) => {
@@ -268,9 +281,7 @@ export default function WorkoutExecutionScreen() {
                       backgroundColor: checked
                         ? themeColors.successSoft
                         : themeColors.surfaceElevated,
-                      borderColor: checked
-                        ? themeColors.success
-                        : themeColors.borderSubtle,
+                      borderColor: 'transparent',
                     },
                   ]}
                   accessibilityRole="checkbox"
@@ -281,29 +292,11 @@ export default function WorkoutExecutionScreen() {
                       : `${currentPlanned.reps} repetições`
                   }`}
                 >
-                  <View
-                    style={[
-                      styles.setIndexBadge,
-                      {
-                        backgroundColor: checked
-                          ? themeColors.success
-                          : themeColors.surface,
-                      },
-                    ]}
+                  <Text
+                    style={[typography.metricMd, styles.setIndex, { color: themeColors.textMuted }]}
                   >
-                    <Text
-                      style={[
-                        typography.metricSm,
-                        {
-                          color: checked
-                            ? themeColors.successContrast
-                            : themeColors.textSecondary,
-                        },
-                      ]}
-                    >
-                      {String(setIdx + 1).padStart(2, '0')}
-                    </Text>
-                  </View>
+                    {setIdx + 1}
+                  </Text>
 
                   <Text
                     style={[
@@ -311,7 +304,7 @@ export default function WorkoutExecutionScreen() {
                       {
                         color: themeColors.textPrimary,
                         flex: 1,
-                        fontWeight: '600',
+                        fontFamily: fonts.medium,
                         fontVariant: ['tabular-nums'],
                       },
                     ]}
@@ -330,13 +323,7 @@ export default function WorkoutExecutionScreen() {
                       },
                     ]}
                   >
-                    {checked && (
-                      <Ionicons
-                        name="checkmark"
-                        size={17}
-                        color={themeColors.successContrast}
-                      />
-                    )}
+                    <DrawnCheck checked={checked} color={themeColors.successContrast} />
                   </View>
                 </MotionPressable>
               );
@@ -372,8 +359,8 @@ export default function WorkoutExecutionScreen() {
               <View style={styles.instructionsList}>
                 {currentExercise.instructions.map((step, i) => (
                   <View key={i} style={styles.stepRow}>
-                    <Text style={[typography.metricSm, { color: themeColors.primary, width: 22 }]}>
-                      {String(i + 1).padStart(2, '0')}
+                    <Text style={[typography.metricSm, { color: themeColors.textSecondary, width: 22 }]}>
+                      {String(i + 1)}
                     </Text>
                     <Text
                       style={[
@@ -388,7 +375,7 @@ export default function WorkoutExecutionScreen() {
               </View>
             )}
           </View>
-        </View>
+        </Reveal>
 
         {/* Rest Timer Console */}
         <RestTimerSheet
@@ -441,7 +428,6 @@ export default function WorkoutExecutionScreen() {
               <Text
                 style={[
                   typography.labelLg,
-                  styles.uppercase,
                   { color: themeColors.successContrast },
                 ]}
               >
@@ -465,7 +451,6 @@ export default function WorkoutExecutionScreen() {
               <Text
                 style={[
                   typography.labelLg,
-                  styles.uppercase,
                   { color: themeColors.primaryContrast },
                 ]}
               >
@@ -519,8 +504,6 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
-    height: 4,
-    borderRadius: radii.pill,
   },
   scrollContent: {
     padding: spacing.md,
@@ -537,7 +520,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   titleBlock: {
-    gap: 6,
+    gap: 8,
   },
   muscleTagsRow: {
     flexDirection: 'row',
@@ -545,10 +528,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.xs,
   },
-  primaryMuscleTag: {
-    paddingHorizontal: spacing.xs,
-    paddingVertical: 3,
-    borderRadius: radii.xs,
+  setsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: -spacing.xs,
   },
   setsList: {
     gap: spacing.xs,
@@ -561,12 +545,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  setIndexBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: radii.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
+  setIndex: {
+    width: 24,
+    textAlign: 'center',
   },
   checkboxCircle: {
     width: 28,
@@ -600,7 +581,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   navSecondaryBtn: {
-    minHeight: 54,
+    minHeight: 52,
     borderWidth: borders.thin,
     paddingHorizontal: spacing.md,
     flexDirection: 'row',
@@ -609,15 +590,12 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   navPrimaryBtn: {
-    minHeight: 54,
+    minHeight: 52,
     paddingHorizontal: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
-  },
-  uppercase: {
-    textTransform: 'uppercase',
   },
   emptyWrap: {
     flex: 1,

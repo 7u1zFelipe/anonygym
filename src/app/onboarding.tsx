@@ -25,7 +25,6 @@ export default function OnboardingScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: themeColors.background }]}>
       <View style={styles.header}>
-        <Text style={[typography.kicker, { color: themeColors.primary }]}>ANONYGYM</Text>
         <Text
           style={[typography.displayLg, { color: themeColors.textPrimary }]}
           accessibilityRole="header"
@@ -39,7 +38,7 @@ export default function OnboardingScreen() {
       </View>
 
       <ProfileForm
-        submitLabel="GERAR MINHA SEMANA DE TREINOS"
+        submitLabel="Gerar minha semana"
         onSubmit={handleComplete}
         isSubmitting={submitting}
       />

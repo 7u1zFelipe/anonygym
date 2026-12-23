@@ -9,6 +9,7 @@ export type EasingKind =
   | 'outQuad'
   | 'inOutQuad'
   | 'inOutCubic'
+  | 'smoother'
   | 'linear';
 
 export type AnimationView = 'side' | 'front' | 'top';
@@ -139,6 +140,9 @@ function applyEasing(u: number, kind: EasingKind = 'sine'): number {
       return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
     case 'outCubic':
       return 1 - Math.pow(1 - x, 3);
+    case 'smoother':
+      // Quintic: speed and acceleration both start and end at zero, so no limb snaps into motion.
+      return x * x * x * (x * (x * 6 - 15) + 10);
     case 'inOutCubic':
       return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
     case 'sine':
@@ -365,7 +369,7 @@ function buildPlankPushupPose(params: {
 
 // --- 1. PUSHUP (Controlled eccentric down -> brief bottom -> crisp press up) ---
 function samplePushup(t: number): JointPose {
-  const p = repPhase(t, 0.48, 0.54, 0.90, 'sine', 'inOutQuad');
+  const p = repPhase(t, 0.48, 0.54, 0.90, 'sine', 'smoother');
   return buildPlankPushupPose({
     ankle: [44, 98],
     wrist: [115, 98], // stacked directly under shoulders at top, under chest at bottom
@@ -377,7 +381,7 @@ function samplePushup(t: number): JointPose {
 
 // --- 2. INCLINE PUSHUP (Hands on elevated bench, full lockout >=150° & natural ~64° bottom bend) ---
 function sampleInclinePushup(t: number): JointPose {
-  const p = repPhase(t, 0.48, 0.54, 0.90, 'sine', 'inOutQuad');
+  const p = repPhase(t, 0.48, 0.54, 0.90, 'sine', 'smoother');
   return buildPlankPushupPose({
     ankle: [44, 98],
     wrist: [128, 72], // hands locked on bench top edge
@@ -389,7 +393,7 @@ function sampleInclinePushup(t: number): JointPose {
 
 // --- 3. DECLINE PUSHUP (Feet elevated on bench, rigid plank descending toward floor) ---
 function sampleDeclinePushup(t: number): JointPose {
-  const p = repPhase(t, 0.48, 0.54, 0.90, 'sine', 'inOutQuad');
+  const p = repPhase(t, 0.48, 0.54, 0.90, 'sine', 'smoother');
   return buildPlankPushupPose({
     ankle: [46, 70],
     wrist: [120, 98], // hands stacked vertically under shoulders
@@ -401,7 +405,7 @@ function sampleDeclinePushup(t: number): JointPose {
 
 // --- 4. DIAMOND PUSHUP (Hands tight under sternum, elbows tucked tightly back) ---
 function sampleDiamondPushup(t: number): JointPose {
-  const p = repPhase(t, 0.48, 0.54, 0.90, 'sine', 'inOutQuad');
+  const p = repPhase(t, 0.48, 0.54, 0.90, 'sine', 'smoother');
   return buildPlankPushupPose({
     ankle: [44, 98],
     wrist: [108, 98], // noticeably closer under lower sternum than standard pushup
@@ -414,7 +418,7 @@ function sampleDiamondPushup(t: number): JointPose {
 // --- 5. DUMBBELL FLOOR PRESS (Supine, elbows gently touch mat, vertical press up) ---
 function sampleDumbbellPress(t: number): JointPose {
   // Concentric push up (38%), brief lockout (10%), controlled eccentric lower (44%)
-  const p = repPhase(t, 0.38, 0.48, 0.92, 'inOutQuad', 'sine');
+  const p = repPhase(t, 0.38, 0.48, 0.92, 'smoother', 'sine');
   const head: Point = [44, 89];
   const shoulder: Point = [60, 91];
   const hip: Point = [90, 92];
@@ -442,7 +446,7 @@ function sampleDumbbellPress(t: number): JointPose {
 
 // --- 6. ELASTIC CHEST FLY (Front view, true 3D cosine horizontal adduction arc) ---
 function sampleElasticChestFly(t: number): JointPose {
-  const p = repPhase(t, 0.38, 0.50, 0.92, 'inOutQuad', 'sine');
+  const p = repPhase(t, 0.38, 0.50, 0.92, 'smoother', 'sine');
   // Sweep horizontal adduction angle smoothly from 10° (open) to 82° (closed in front of chest)
   const theta = lerp(10, 82, p) * DEG;
   const projScale = 0.28 + 0.72 * Math.cos(theta); // true 3D foreshortening as arms come forward
@@ -474,7 +478,7 @@ function sampleElasticChestFly(t: number): JointPose {
 
 // --- 7. PIKE PUSHUP (Inverted V, feet & hands locked on mat, head dives ahead of hands) ---
 function samplePikePushup(t: number): JointPose {
-  const p = repPhase(t, 0.48, 0.54, 0.90, 'sine', 'inOutQuad');
+  const p = repPhase(t, 0.48, 0.54, 0.90, 'sine', 'smoother');
   const ankle: Point = [62, 98];
   const wrist: Point = [118, 98];
 
@@ -503,7 +507,7 @@ function samplePikePushup(t: number): JointPose {
 
 // --- 8. SHOULDER PRESS (Front view, dumbbells from ears pressed smoothly overhead) ---
 function sampleShoulderPress(t: number): JointPose {
-  const p = repPhase(t, 0.38, 0.48, 0.92, 'inOutQuad', 'sine');
+  const p = repPhase(t, 0.38, 0.48, 0.92, 'smoother', 'sine');
   const shoulderL: Point = [88, 42];
   const shoulderR: Point = [112, 42];
 
@@ -566,19 +570,19 @@ function sampleLateralRaiseCore(p: number): JointPose {
 
 function sampleLateralRaise(t: number): JointPose {
   // Smooth athletic raise (38%), brief top control (12%), controlled slower eccentric (46%)
-  const p = repPhase(t, 0.38, 0.50, 0.96, 'inOutQuad', 'sine');
+  const p = repPhase(t, 0.38, 0.50, 0.96, 'smoother', 'sine');
   return sampleLateralRaiseCore(p);
 }
 
 function sampleLateralRaiseLight(t: number): JointPose {
   // Instructions: "Eleve até a altura dos ombros, segure 1 segundo no topo e desça devagar."
-  const p = repPhase(t, 0.28, 0.60, 0.96, 'inOutQuad', 'sine');
+  const p = repPhase(t, 0.28, 0.60, 0.96, 'smoother', 'sine');
   return sampleLateralRaiseCore(p);
 }
 
 // --- 12. TRICEP DIP (Hands locked on bench edge, heels locked on floor, elbows bend straight back) ---
 function sampleTricepDip(t: number): JointPose {
-  const p = repPhase(t, 0.46, 0.54, 0.92, 'sine', 'inOutQuad');
+  const p = repPhase(t, 0.46, 0.54, 0.92, 'sine', 'smoother');
   const wrist: Point = [72, 68]; // anchored on bench edge
   const ankle: Point = [110, 102]; // heels locked on floor
 
@@ -605,7 +609,7 @@ function sampleTricepDip(t: number): JointPose {
 // --- 13. SPHINX PUSHUP (Forearms flat on mat -> press straight up to high plank, hands locked) ---
 function sampleSphinxPushup(t: number): JointPose {
   // Concentric press up (38%), brief top plank (10%), controlled lower back to forearms (46%)
-  const p = repPhase(t, 0.38, 0.48, 0.94, 'inOutQuad', 'sine');
+  const p = repPhase(t, 0.38, 0.48, 0.94, 'smoother', 'sine');
   const ankle: Point = [44, 98];
   const wrist: Point = [132, 97]; // hands anchored ahead on mat
 
@@ -632,7 +636,7 @@ function sampleSphinxPushup(t: number): JointPose {
 
 // --- 14. OVERHEAD TRICEP EXTENSION (Fixed vertical upper arm, forearm sweeps BEHIND head!) ---
 function sampleOverheadTricepExt(t: number): JointPose {
-  const p = repPhase(t, 0.38, 0.48, 0.94, 'inOutQuad', 'sine');
+  const p = repPhase(t, 0.38, 0.48, 0.94, 'smoother', 'sine');
   const hip: Point = [96, 73];
   const shoulder: Point = [98, 46];
   const head: Point = [100, 34];
@@ -742,18 +746,18 @@ function sampleBentRowCore(p: number): JointPose {
 
 function sampleBackpackRow(t: number): JointPose {
   // Instructions: "Segure 1 segundo no pico de contração e estenda devagar." (durationMs=3000 -> ~0.96s hold)
-  const p = repPhase(t, 0.28, 0.60, 0.94, 'inOutQuad', 'sine');
+  const p = repPhase(t, 0.28, 0.60, 0.94, 'smoother', 'sine');
   return sampleBentRowCore(p);
 }
 
 function sampleDumbbellRow(t: number): JointPose {
-  const p = repPhase(t, 0.38, 0.48, 0.94, 'inOutQuad', 'sine');
+  const p = repPhase(t, 0.38, 0.48, 0.94, 'smoother', 'sine');
   return sampleBentRowCore(p);
 }
 
 // --- 19. SEATED BAND ROW (Seated upright, pull elbows straight back, rigid arms) ---
 function sampleSeatedBandRow(t: number): JointPose {
-  const p = repPhase(t, 0.38, 0.50, 0.94, 'inOutQuad', 'sine');
+  const p = repPhase(t, 0.38, 0.50, 0.94, 'smoother', 'sine');
   const hip: Point = [66, 94];
   const knee: Point = [94, 93];
   const ankle: Point = [132, 95];
@@ -781,7 +785,7 @@ function sampleSeatedBandRow(t: number): JointPose {
 
 // --- 20. PULLUP (Front view, hands welded to bar, chin clears bar, rigid IK arms) ---
 function samplePullup(t: number): JointPose {
-  const p = repPhase(t, 0.36, 0.48, 0.94, 'inOutQuad', 'sine');
+  const p = repPhase(t, 0.36, 0.48, 0.94, 'smoother', 'sine');
   const wristL: Point = [70, 16];
   const wristR: Point = [130, 16];
 
@@ -839,12 +843,12 @@ function sampleCurlCore(p: number): JointPose {
 
 function sampleResistanceCurl(t: number): JointPose {
   // Instructions: "contraindo o bíceps no topo por 1 segundo e desça devagar." (durationMs=3000 -> ~0.96s hold)
-  const p = repPhase(t, 0.28, 0.60, 0.96, 'inOutQuad', 'sine');
+  const p = repPhase(t, 0.28, 0.60, 0.96, 'smoother', 'sine');
   return sampleCurlCore(p);
 }
 
 function sampleDumbbellOrBandCurl(t: number): JointPose {
-  const p = repPhase(t, 0.38, 0.48, 0.94, 'inOutQuad', 'sine');
+  const p = repPhase(t, 0.38, 0.48, 0.94, 'smoother', 'sine');
   return sampleCurlCore(p);
 }
 
@@ -852,7 +856,7 @@ function sampleDumbbellOrBandCurl(t: number): JointPose {
 function sampleChinup(t: number): JointPose {
   // Instructions: "Puxe o corpo para cima... Desça controladamente em 3 segundos."
   // durationMs = 4600 -> return span (0.96 - 0.30) = 0.66 * 4.6s = 3.04s!
-  const p = repPhase(t, 0.22, 0.30, 0.96, 'outQuad', 'sine');
+  const p = repPhase(t, 0.22, 0.30, 0.96, 'smoother', 'sine');
   const wristL: Point = [80, 16];
   const wristR: Point = [120, 16];
 
@@ -886,7 +890,7 @@ function sampleChinup(t: number): JointPose {
 
 // --- 25. SQUAT (Feet locked, hips back & down, exact 2-bone IK legs, arms counterbalance) ---
 function sampleSquat(t: number): JointPose {
-  const p = repPhase(t, 0.48, 0.54, 0.90, 'sine', 'inOutQuad');
+  const p = repPhase(t, 0.48, 0.54, 0.90, 'sine', 'smoother');
   const ankle: Point = [102, 105];
 
   // Hips sit back AND down cleanly; knees track naturally forward via 2-bone IK (bendSign = -1 = forward +X)
@@ -916,7 +920,7 @@ function sampleSquat(t: number): JointPose {
 
 // --- 26. GOBLET SQUAT (Same exact IK squat with vertical dumbbell held at chest) ---
 function sampleGobletSquat(t: number): JointPose {
-  const p = repPhase(t, 0.48, 0.54, 0.90, 'sine', 'inOutQuad');
+  const p = repPhase(t, 0.48, 0.54, 0.90, 'sine', 'smoother');
   const ankle: Point = [102, 105];
   const hip: Point = [lerp(98, 76, p), lerp(59, 80, p)];
   const leg = solve2BoneIK(hip, ankle, THIGH, SHIN, -1);
@@ -949,8 +953,8 @@ function sampleLunge(t: number): JointPose {
   const isSecondHalf = t >= 0.5 && t < 1.0;
   const localT = t >= 0.5 ? (t - 0.5) * 2 : t * 2;
 
-  const stepPhase = repPhase(localT, 0.34, 0.62, 0.92, 'outQuad', 'inOutQuad');
-  const dropPhase = repPhase(localT, 0.44, 0.54, 0.88, 'sine', 'inOutQuad');
+  const stepPhase = repPhase(localT, 0.34, 0.62, 0.92, 'smoother', 'smoother');
+  const dropPhase = repPhase(localT, 0.44, 0.54, 0.88, 'sine', 'smoother');
 
   const hip: Point = [100, lerp(59, 78, dropPhase)];
   const hipR = backOrigin(hip);
@@ -1028,7 +1032,7 @@ function sampleWallSit(t: number): JointPose {
 
 // --- 29. BULGARIAN SPLIT SQUAT (Rear foot welded on bench, front foot welded on floor) ---
 function sampleBulgarianSquat(t: number): JointPose {
-  const p = repPhase(t, 0.48, 0.54, 0.90, 'sine', 'inOutQuad');
+  const p = repPhase(t, 0.48, 0.54, 0.90, 'sine', 'smoother');
   const frontAnkle: Point = [120, 105];
   const rearAnkle: Point = [58, 72]; // anchored solidly on bench
 
@@ -1060,7 +1064,7 @@ function sampleBulgarianSquat(t: number): JointPose {
 // --- 30. GLUTE BRIDGE (Supine hip thrust to straight shoulder-hip-knee line + 1s squeeze) ---
 function sampleGluteBridge(t: number): JointPose {
   // Instructions: "Contraia fortemente os glúteos no topo por 1 segundo e desça devagar." (durationMs=3000 -> ~0.96s hold)
-  const p = repPhase(t, 0.28, 0.60, 0.94, 'inOutQuad', 'sine');
+  const p = repPhase(t, 0.28, 0.60, 0.94, 'smoother', 'sine');
   const head: Point = [46, 90];
   const shoulder: Point = [62, 92];
   const ankle: Point = [114, 98]; // heels tucked close to glutes so shins stay vertical at top!
@@ -1084,7 +1088,7 @@ function sampleGluteBridge(t: number): JointPose {
 
 // --- 31. SINGLE LEG GLUTE BRIDGE (One leg extended strictly straight in line with torso) ---
 function sampleSingleLegBridge(t: number): JointPose {
-  const p = repPhase(t, 0.34, 0.54, 0.94, 'inOutQuad', 'sine');
+  const p = repPhase(t, 0.34, 0.54, 0.94, 'smoother', 'sine');
   const head: Point = [46, 90];
   const shoulder: Point = [62, 92];
   const ankleL: Point = [114, 98];
@@ -1114,7 +1118,7 @@ function sampleSingleLegBridge(t: number): JointPose {
 
 // --- 32. DONKEY KICK (4-point stance, locked 90° knee bend, smooth FK hip extension!) ---
 function sampleDonkeyKick(t: number): JointPose {
-  const p = repPhase(t, 0.38, 0.50, 0.94, 'inOutQuad', 'sine');
+  const p = repPhase(t, 0.38, 0.50, 0.94, 'smoother', 'sine');
   const hip: Point = [86, 73];
   const hipR = backOrigin(hip);
   const shoulder = offsetPoint(hip, TORSO_LEN, -15); // [115, 65.2] natural 4-point alignment
@@ -1218,7 +1222,7 @@ function sampleSidePlank(t: number): JointPose {
 // --- 35. CRUNCH (Controlled scapular curl off mat, hands light behind ears) ---
 function sampleCrunch(t: number): JointPose {
   // Instructions: "Eleve as escápulas do chão... desça devagar sem relaxar totalmente."
-  const p = repPhase(t, 0.36, 0.48, 0.96, 'inOutQuad', 'sine');
+  const p = repPhase(t, 0.36, 0.48, 0.96, 'smoother', 'sine');
   const hip: Point = [100, 93];
   const ankle: Point = [130, 98]; // knees properly bent ~90° with feet flat on mat
   const leg = solve2BoneIK(hip, ankle, THIGH, SHIN, -1);
@@ -1296,7 +1300,7 @@ function sampleBicycleCrunch(t: number): JointPose {
 // --- 37. LEG RAISE (Straight rigid FK legs sweeping smoothly 8° -> 88° — zero stall!) ---
 function sampleLegRaise(t: number): JointPose {
   // Concentric lift (38%), brief top control (10%), slow controlled eccentric lowering without touching floor (48%)
-  const p = repPhase(t, 0.38, 0.48, 0.96, 'inOutQuad', 'sine');
+  const p = repPhase(t, 0.38, 0.48, 0.96, 'smoother', 'sine');
   const head: Point = [44, 89];
   const shoulder: Point = [60, 92];
   const hip: Point = [90, 93];
@@ -1480,10 +1484,10 @@ function sampleBurpee(t: number): JointPose {
   // 0.90-1.00: Smooth return to standing
   const hipX = evalTrack(t, [
     { t: 0.0, v: 108 },
-    { t: 0.18, v: 94, ease: 'inOutQuad' },
-    { t: 0.34, v: 93, ease: 'outQuad' },
+    { t: 0.18, v: 94, ease: 'smoother' },
+    { t: 0.34, v: 93, ease: 'smoother' },
     { t: 0.43, v: 93, ease: 'linear' },
-    { t: 0.58, v: 94, ease: 'inOutQuad' },
+    { t: 0.58, v: 94, ease: 'smoother' },
     { t: 0.78, v: 108, ease: 'sine' },
     { t: 0.9, v: 106, ease: 'sine' },
     { t: 1.0, v: 108, ease: 'outSine' },
@@ -1491,10 +1495,10 @@ function sampleBurpee(t: number): JointPose {
 
   const hipY = evalTrack(t, [
     { t: 0.0, v: 66 },
-    { t: 0.18, v: 86, ease: 'inOutQuad' },
-    { t: 0.34, v: 83, ease: 'outQuad' },
+    { t: 0.18, v: 86, ease: 'smoother' },
+    { t: 0.34, v: 83, ease: 'smoother' },
     { t: 0.43, v: 83, ease: 'linear' },
-    { t: 0.58, v: 86, ease: 'inOutQuad' },
+    { t: 0.58, v: 86, ease: 'smoother' },
     { t: 0.78, v: 59, ease: 'sine' }, // clearly airborne jump!
     { t: 0.9, v: 70, ease: 'sine' }, // soft landing knee absorb
     { t: 1.0, v: 66, ease: 'outSine' },
@@ -1502,10 +1506,10 @@ function sampleBurpee(t: number): JointPose {
 
   const torsoAngle = evalTrack(t, [
     { t: 0.0, v: -90 },
-    { t: 0.18, v: -28, ease: 'inOutQuad' }, // deep squat hinge so hands plant cleanly on floor without clamping
-    { t: 0.34, v: -19, ease: 'outQuad' }, // straight high plank!
+    { t: 0.18, v: -28, ease: 'smoother' }, // deep squat hinge so hands plant cleanly on floor without clamping
+    { t: 0.34, v: -19, ease: 'smoother' }, // straight high plank!
     { t: 0.43, v: -19, ease: 'linear' },
-    { t: 0.58, v: -28, ease: 'inOutQuad' },
+    { t: 0.58, v: -28, ease: 'smoother' },
     { t: 0.78, v: -90, ease: 'sine' },
     { t: 0.9, v: -82, ease: 'sine' },
     { t: 1.0, v: -90, ease: 'outSine' },
@@ -1518,10 +1522,10 @@ function sampleBurpee(t: number): JointPose {
   // Foot target kept strictly within THIGH_B + SHIN_B = 40px -> ZERO floating or rubber legs!
   const footX = evalTrack(t, [
     { t: 0.0, v: 110 },
-    { t: 0.18, v: 106, ease: 'inOutQuad' },
-    { t: 0.34, v: 58, ease: 'outQuad' }, // dist(93,83 -> 58,98) = 38.1px <= 39.85px!
+    { t: 0.18, v: 106, ease: 'smoother' },
+    { t: 0.34, v: 58, ease: 'smoother' }, // dist(93,83 -> 58,98) = 38.1px <= 39.85px!
     { t: 0.43, v: 58, ease: 'linear' },
-    { t: 0.58, v: 106, ease: 'inOutQuad' },
+    { t: 0.58, v: 106, ease: 'smoother' },
     { t: 0.78, v: 110, ease: 'sine' },
     { t: 0.9, v: 110, ease: 'sine' },
     { t: 1.0, v: 110, ease: 'linear' },
@@ -1529,9 +1533,9 @@ function sampleBurpee(t: number): JointPose {
   const footY = evalTrack(t, [
     { t: 0.0, v: 105 },
     { t: 0.18, v: 105, ease: 'linear' },
-    { t: 0.34, v: 98, ease: 'outQuad' },
+    { t: 0.34, v: 98, ease: 'smoother' },
     { t: 0.43, v: 98, ease: 'linear' },
-    { t: 0.58, v: 105, ease: 'inOutQuad' },
+    { t: 0.58, v: 105, ease: 'smoother' },
     { t: 0.78, v: 97, ease: 'sine' }, // feet visibly airborne during vertical jump!
     { t: 0.9, v: 105, ease: 'sine' },
     { t: 1.0, v: 105, ease: 'linear' },
@@ -1541,7 +1545,7 @@ function sampleBurpee(t: number): JointPose {
   // Unified continuous 2-bone IK arm track strictly inside UARM_B+FARM_B=27.85px (ZERO clamping, ZERO whip!)
   const handX = evalTrack(t, [
     { t: 0.0, v: 112 },
-    { t: 0.18, v: 120, ease: 'inOutQuad' },
+    { t: 0.18, v: 120, ease: 'smoother' },
     { t: 0.34, v: 120, ease: 'linear' }, // hands stay welded flat on floor through squat & plank!
     { t: 0.43, v: 120, ease: 'linear' },
     { t: 0.58, v: 120, ease: 'linear' },
@@ -1554,7 +1558,7 @@ function sampleBurpee(t: number): JointPose {
   ]);
   const handY = evalTrack(t, [
     { t: 0.0, v: 67 },
-    { t: 0.18, v: 101, ease: 'inOutQuad' }, // dist(116.1,74.3 -> 120,101) = 27.0px <= 27.85px!
+    { t: 0.18, v: 101, ease: 'smoother' }, // dist(116.1,74.3 -> 120,101) = 27.0px <= 27.85px!
     { t: 0.34, v: 101, ease: 'linear' },
     { t: 0.43, v: 101, ease: 'linear' },
     { t: 0.58, v: 101, ease: 'linear' },
@@ -1571,7 +1575,7 @@ function sampleBurpee(t: number): JointPose {
     { t: 0.0, v: 0.2 },
     { t: 0.34, v: 0.85, ease: 'sine' },
     { t: 0.58, v: 0.75, ease: 'linear' },
-    { t: 0.78, v: 1.0, ease: 'outQuad' },
+    { t: 0.78, v: 1.0, ease: 'smoother' },
     { t: 1.0, v: 0.2, ease: 'sine' },
   ]);
 
@@ -1596,7 +1600,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   pushup: makeSpec({
     key: 'pushup',
     view: 'side',
-    durationMs: 2400,
+    durationMs: 3200,
     isIsometric: false,
     highlight: 'chest',
     equipment: 'none',
@@ -1612,7 +1616,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   incline_pushup: makeSpec({
     key: 'incline_pushup',
     view: 'side',
-    durationMs: 2400,
+    durationMs: 3200,
     isIsometric: false,
     highlight: 'chest',
     equipment: 'none',
@@ -1628,7 +1632,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   decline_pushup: makeSpec({
     key: 'decline_pushup',
     view: 'side',
-    durationMs: 2400,
+    durationMs: 3200,
     isIsometric: false,
     highlight: 'chest',
     equipment: 'none',
@@ -1644,7 +1648,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   dumbbell_press: makeSpec({
     key: 'dumbbell_press',
     view: 'side',
-    durationMs: 2400,
+    durationMs: 3200,
     isIsometric: false,
     highlight: 'chest',
     equipment: 'dumbbells',
@@ -1660,7 +1664,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   elastic_chest_fly: makeSpec({
     key: 'elastic_chest_fly',
     view: 'front',
-    durationMs: 2400,
+    durationMs: 3200,
     isIsometric: false,
     highlight: 'chest',
     equipment: 'band_chest',
@@ -1677,7 +1681,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   pike_pushup: makeSpec({
     key: 'pike_pushup',
     view: 'side',
-    durationMs: 2500,
+    durationMs: 3400,
     isIsometric: false,
     highlight: 'shoulders',
     equipment: 'none',
@@ -1693,7 +1697,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   shoulder_press: makeSpec({
     key: 'shoulder_press',
     view: 'front',
-    durationMs: 2400,
+    durationMs: 3200,
     isIsometric: false,
     highlight: 'shoulders',
     equipment: 'dumbbells',
@@ -1708,7 +1712,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   lateral_raise: makeSpec({
     key: 'lateral_raise',
     view: 'front',
-    durationMs: 2400,
+    durationMs: 3200,
     isIsometric: false,
     highlight: 'shoulders',
     equipment: 'dumbbells',
@@ -1723,7 +1727,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   lateral_raise_band: makeSpec({
     key: 'lateral_raise_band',
     view: 'front',
-    durationMs: 2400,
+    durationMs: 3200,
     isIsometric: false,
     highlight: 'shoulders',
     equipment: 'band_feet',
@@ -1755,7 +1759,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   diamond_pushup: makeSpec({
     key: 'diamond_pushup',
     view: 'side',
-    durationMs: 2400,
+    durationMs: 3200,
     isIsometric: false,
     highlight: 'triceps',
     equipment: 'none',
@@ -1771,7 +1775,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   tricep_dip: makeSpec({
     key: 'tricep_dip',
     view: 'side',
-    durationMs: 2400,
+    durationMs: 3200,
     isIsometric: false,
     highlight: 'triceps',
     equipment: 'none',
@@ -1787,7 +1791,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   sphinx_pushup: makeSpec({
     key: 'sphinx_pushup',
     view: 'side',
-    durationMs: 2400,
+    durationMs: 3200,
     isIsometric: false,
     highlight: 'triceps',
     equipment: 'none',
@@ -1803,7 +1807,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   overhead_tricep_ext: makeSpec({
     key: 'overhead_tricep_ext',
     view: 'side',
-    durationMs: 2400,
+    durationMs: 3200,
     isIsometric: false,
     highlight: 'triceps',
     equipment: 'dumbbell_single',
@@ -1836,7 +1840,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   reverse_snow_angel: makeSpec({
     key: 'reverse_snow_angel',
     view: 'top',
-    durationMs: 2600,
+    durationMs: 3400,
     isIsometric: false,
     highlight: 'back',
     equipment: 'none',
@@ -1866,7 +1870,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   dumbbell_row: makeSpec({
     key: 'dumbbell_row',
     view: 'side',
-    durationMs: 2400,
+    durationMs: 3200,
     isIsometric: false,
     highlight: 'back',
     equipment: 'dumbbells',
@@ -1881,7 +1885,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   seated_band_row: makeSpec({
     key: 'seated_band_row',
     view: 'side',
-    durationMs: 2400,
+    durationMs: 3200,
     isIsometric: false,
     highlight: 'back',
     equipment: 'band_seated',
@@ -1897,7 +1901,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   pullup: makeSpec({
     key: 'pullup',
     view: 'front',
-    durationMs: 2600,
+    durationMs: 3400,
     isIsometric: false,
     highlight: 'back',
     equipment: 'none',
@@ -1929,7 +1933,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   dumbbell_curl: makeSpec({
     key: 'dumbbell_curl',
     view: 'side',
-    durationMs: 2300,
+    durationMs: 3000,
     isIsometric: false,
     highlight: 'biceps',
     equipment: 'dumbbells',
@@ -1944,7 +1948,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   band_curl: makeSpec({
     key: 'band_curl',
     view: 'side',
-    durationMs: 2300,
+    durationMs: 3000,
     isIsometric: false,
     highlight: 'biceps',
     equipment: 'band_feet',
@@ -1976,7 +1980,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   squat: makeSpec({
     key: 'squat',
     view: 'side',
-    durationMs: 2500,
+    durationMs: 3400,
     isIsometric: false,
     highlight: 'quads',
     equipment: 'none',
@@ -2022,7 +2026,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   bulgarian_squat: makeSpec({
     key: 'bulgarian_squat',
     view: 'side',
-    durationMs: 2500,
+    durationMs: 3400,
     isIsometric: false,
     highlight: 'quads',
     equipment: 'none',
@@ -2038,7 +2042,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   goblet_squat: makeSpec({
     key: 'goblet_squat',
     view: 'side',
-    durationMs: 2500,
+    durationMs: 3400,
     isIsometric: false,
     highlight: 'quads',
     equipment: 'dumbbell_single',
@@ -2071,7 +2075,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   single_leg_bridge: makeSpec({
     key: 'single_leg_bridge',
     view: 'side',
-    durationMs: 2600,
+    durationMs: 3400,
     isIsometric: false,
     highlight: 'glutes',
     equipment: 'none',
@@ -2087,7 +2091,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   donkey_kick: makeSpec({
     key: 'donkey_kick',
     view: 'side',
-    durationMs: 2200,
+    durationMs: 2800,
     isIsometric: false,
     highlight: 'glutes',
     equipment: 'none',
@@ -2137,7 +2141,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   crunch: makeSpec({
     key: 'crunch',
     view: 'side',
-    durationMs: 2300,
+    durationMs: 3000,
     isIsometric: false,
     highlight: 'core',
     equipment: 'none',
@@ -2153,7 +2157,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   bicycle_crunch: makeSpec({
     key: 'bicycle_crunch',
     view: 'side',
-    durationMs: 1600,
+    durationMs: 2000,
     isIsometric: false,
     highlight: 'core',
     equipment: 'none',
@@ -2169,7 +2173,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   leg_raise: makeSpec({
     key: 'leg_raise',
     view: 'side',
-    durationMs: 2600,
+    durationMs: 3400,
     isIsometric: false,
     highlight: 'core',
     equipment: 'none',
@@ -2187,7 +2191,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   jumping_jack: makeSpec({
     key: 'jumping_jack',
     view: 'front',
-    durationMs: 950,
+    durationMs: 1150,
     isIsometric: false,
     highlight: 'cardio',
     equipment: 'none',
@@ -2202,7 +2206,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   high_knees: makeSpec({
     key: 'high_knees',
     view: 'side',
-    durationMs: 850,
+    durationMs: 1000,
     isIsometric: false,
     highlight: 'cardio',
     equipment: 'none',
@@ -2217,7 +2221,7 @@ export const EXERCISE_ANIMATIONS: Record<string, ExerciseAnimationSpec> = {
   mountain_climber: makeSpec({
     key: 'mountain_climber',
     view: 'side',
-    durationMs: 920,
+    durationMs: 1100,
     isIsometric: false,
     highlight: 'cardio',
     equipment: 'none',

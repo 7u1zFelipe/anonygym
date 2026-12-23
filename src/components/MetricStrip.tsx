@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useUiFeedback } from '../context/AppContext';
-import { borders, radii, spacing, typography } from '../theme/tokens';
+import { borders, spacing, typography } from '../theme/tokens';
 
 export interface MetricStripItem {
   label: string;
@@ -21,7 +21,6 @@ export const MetricStrip: React.FC<Props> = React.memo(function MetricStrip({ it
       style={[
         styles.container,
         {
-          backgroundColor: themeColors.surfaceElevated,
           borderColor: themeColors.borderSubtle,
         },
       ]}
@@ -51,9 +50,7 @@ export const MetricStrip: React.FC<Props> = React.memo(function MetricStrip({ it
               style={[
                 typography.metricMd,
                 {
-                  color: item.accent
-                    ? themeColors.primary
-                    : themeColors.textPrimary,
+                  color: themeColors.textPrimary,
                   marginTop: 2,
                 },
               ]}
@@ -71,8 +68,8 @@ export const MetricStrip: React.FC<Props> = React.memo(function MetricStrip({ it
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    borderRadius: radii.md,
-    borderWidth: borders.thin,
+    borderTopWidth: borders.hairline,
+    borderBottomWidth: borders.hairline,
     alignItems: 'center',
   },
   divider: {
@@ -84,7 +81,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
+    paddingVertical: 12,
     paddingHorizontal: spacing.xs,
   },
 });

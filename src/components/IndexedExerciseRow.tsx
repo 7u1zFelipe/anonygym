@@ -1,13 +1,16 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useUiFeedback } from '../context/AppContext';
-import { borders, radii, spacing, typography } from '../theme/tokens';
+import { ChalkTally } from './Motion';
+import { borders, fonts, spacing, typography } from '../theme/tokens';
 
 export interface ExerciseLedgerItem {
   key: string;
   name: string;
   prescription: string;
   completed?: boolean;
+  /** Sets done and planned; shown as a chalk tally once a session is running. */
+  sets?: { done: number; total: number };
 }
 
 interface Props {
@@ -25,14 +28,11 @@ export const IndexedExerciseList: React.FC<Props> = React.memo(function IndexedE
     <View
       style={[
         styles.container,
-        {
-          backgroundColor: themeColors.surfaceElevated,
-          borderColor: themeColors.borderSubtle,
-        },
+        { borderColor: themeColors.borderSubtle },
       ]}
     >
       {items.map((item, idx) => {
-        const indexLabel = String(idx + 1).padStart(2, '0');
+        const indexLabel = String(idx + 1);
         const isLast = idx === items.length - 1;
 
         return (
@@ -53,7 +53,7 @@ export const IndexedExerciseList: React.FC<Props> = React.memo(function IndexedE
                 {
                   color: item.completed
                     ? themeColors.success
-                    : themeColors.primary,
+                    : themeColors.textMuted,
                 },
               ]}
             >
@@ -71,32 +71,24 @@ export const IndexedExerciseList: React.FC<Props> = React.memo(function IndexedE
               {item.name}
             </Text>
 
-            <View
+            {item.sets && (
+              <ChalkTally
+                done={item.sets.done}
+                total={item.sets.total}
+                color={item.completed ? themeColors.success : themeColors.textPrimary}
+                mutedColor={themeColors.border}
+              />
+            )}
+
+            <Text
               style={[
-                styles.badge,
-                {
-                  backgroundColor: item.completed
-                    ? themeColors.successSoft
-                    : themeColors.surface,
-                  borderColor: item.completed
-                    ? themeColors.success
-                    : themeColors.borderSubtle,
-                },
+                typography.metricSm,
+                styles.prescription,
+                { color: item.completed ? themeColors.success : themeColors.textSecondary },
               ]}
             >
-              <Text
-                style={[
-                  typography.metricSm,
-                  {
-                    color: item.completed
-                      ? themeColors.success
-                      : themeColors.textSecondary,
-                  },
-                ]}
-              >
-                {item.prescription}
-              </Text>
-            </View>
+              {item.prescription}
+            </Text>
           </View>
         );
       })}
@@ -106,29 +98,25 @@ export const IndexedExerciseList: React.FC<Props> = React.memo(function IndexedE
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: radii.md,
-    borderWidth: borders.thin,
-    overflow: 'hidden',
+    borderTopWidth: borders.hairline,
+    borderBottomWidth: borders.hairline,
   },
   row: {
     minHeight: 44,
-    paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
   },
   indexText: {
-    width: 24,
+    width: 16,
   },
   nameText: {
     flex: 1,
-    fontWeight: '600',
+    fontFamily: fonts.medium,
   },
-  badge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radii.xs,
-    borderWidth: borders.thin,
+  prescription: {
+    minWidth: 48,
+    textAlign: 'right',
   },
 });

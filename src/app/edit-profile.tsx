@@ -87,7 +87,7 @@ export default function EditProfileScreen() {
     >
       <ProfileForm
         initialValues={profile ?? undefined}
-        submitLabel="SALVAR E REGENERAR SEMANA"
+        submitLabel="Salvar e regenerar semana"
         onSubmit={handleSave}
         isSubmitting={submitting}
       />

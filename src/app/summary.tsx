@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { IndexedExerciseList } from '../components/IndexedExerciseRow';
 import { MetricStrip } from '../components/MetricStrip';
+import { ChalkTally, Reveal } from '../components/Motion';
 import { MotionPressable } from '../components/MotionPressable';
 import { useApp } from '../context/AppContext';
 import { getExerciseById } from '../data/exercises';
@@ -54,6 +55,13 @@ export default function WorkoutSummaryScreen() {
     return { exerciseItems: items, completedSets: doneCount, totalSets: totalCount };
   }, [activeSession]);
 
+  // Starts empty so the session's sets are chalked up when the screen opens.
+  const [tallyReady, setTallyReady] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setTallyReady(true), 250);
+    return () => clearTimeout(id);
+  }, []);
+
   const handleConfirm = async () => {
     if (saving) return;
     setSaving(true);
@@ -68,36 +76,29 @@ export default function WorkoutSummaryScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: themeColors.background }]}>
       <ScrollView contentContainerStyle={styles.container}>
-        <View style={styles.hero}>
-          <View
-            style={[
-              styles.badgeCircle,
-              {
-                backgroundColor: themeColors.successSoft,
-                borderColor: themeColors.success,
-              },
-            ]}
-          >
-            <Ionicons name="trophy" size={38} color={themeColors.success} />
-          </View>
-          <Text style={[typography.kicker, { color: themeColors.success }]}>
-            SESSÃO FINALIZADA
-          </Text>
+        <Reveal style={styles.hero}>
+          <ChalkTally
+            done={tallyReady ? completedSets : 0}
+            total={totalSets}
+            color={themeColors.success}
+            mutedColor={themeColors.border}
+            height={totalSets > 20 ? 24 : 36}
+          />
           <Text
-            style={[typography.displaySm, { color: themeColors.textPrimary, textAlign: 'center' }]}
+            style={[typography.displaySm, { color: themeColors.textPrimary, }]}
             accessibilityRole="header"
           >
-            Treino concluído!
+            Treino concluído
           </Text>
-          <Text style={[typography.bodyLg, { color: themeColors.textSecondary, textAlign: 'center' }]}>
+          <Text style={[typography.bodyLg, { color: themeColors.textSecondary, }]}>
             {activeSession?.title ?? 'Sessão finalizada'}
           </Text>
-        </View>
+        </Reveal>
 
         <MetricStrip
           items={[
-            { label: 'DURAÇÃO', value: formatDurationReadable(durationSec), accent: true },
-            { label: 'SÉRIES', value: `${completedSets}/${totalSets}` },
+            { label: 'Duração', value: formatDurationReadable(durationSec), accent: true },
+            { label: 'Séries', value: `${completedSets}/${totalSets}` },
           ]}
         />
 
@@ -112,7 +113,7 @@ export default function WorkoutSummaryScreen() {
           ]}
         >
           <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
-            EXERCÍCIOS REALIZADOS
+            Exercícios realizados
           </Text>
           <IndexedExerciseList items={exerciseItems} />
         </View>
@@ -127,9 +128,6 @@ export default function WorkoutSummaryScreen() {
             },
           ]}
         >
-          <Text style={[typography.kicker, { color: themeColors.textMuted }]}>
-            PERCEPÇÃO DE ESFORÇO
-          </Text>
           <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
             Como foi o esforço hoje?
           </Text>
@@ -198,7 +196,7 @@ export default function WorkoutSummaryScreen() {
             color={themeColors.primaryContrast}
           />
           <Text style={[typography.labelLg, { color: themeColors.primaryContrast }]}>
-            {saving ? 'SALVANDO...' : 'SALVAR E CONCLUIR'}
+            {saving ? 'Salvando' : 'Salvar treino'}
           </Text>
         </MotionPressable>
       </ScrollView>
@@ -214,18 +212,10 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxl,
   },
   hero: {
-    alignItems: 'center',
-    paddingVertical: spacing.md,
+    alignItems: 'flex-start',
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.xs,
     gap: spacing.xs,
-  },
-  badgeCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: radii.xl,
-    borderWidth: borders.thin,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.xs,
   },
   card: {
     borderRadius: radii.lg,
@@ -248,7 +238,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   confirmBtn: {
-    minHeight: 54,
+    minHeight: 52,
     borderRadius: radii.md,
     flexDirection: 'row',
     alignItems: 'center',

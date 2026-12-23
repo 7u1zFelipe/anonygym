@@ -118,7 +118,7 @@ export const AssignDayWorkoutModal: React.FC<Props> = ({
 
           <View style={styles.header}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[typography.kicker, { color: themeColors.primary }]}>
+              <Text style={[typography.kicker, { color: themeColors.textSecondary }]}>
                 Montagem da semana
               </Text>
               <Text
@@ -126,10 +126,10 @@ export const AssignDayWorkoutModal: React.FC<Props> = ({
                 style={[typography.titleLg, { color: themeColors.textPrimary }]}
                 accessibilityRole="header"
               >
-                Treino de {weekdayName}
+                Treino de {weekdayName.toLowerCase()}
               </Text>
               <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
-                Atual: {currentDayPlan?.isRest ? 'Descanso e Recuperação' : currentDayPlan?.title}
+                Atual: {currentDayPlan?.isRest ? 'Descanso' : currentDayPlan?.title}
               </Text>
             </View>
 
@@ -194,24 +194,6 @@ export const AssignDayWorkoutModal: React.FC<Props> = ({
                     }`}
                   >
                     <View style={styles.cardBody}>
-                      <View style={styles.badgeRow}>
-                        <View
-                          style={[
-                            styles.badge,
-                            { backgroundColor: themeColors.primarySoft },
-                          ]}
-                        >
-                          <Ionicons
-                            name="sparkles-outline"
-                            size={12}
-                            color={themeColors.primary}
-                            importantForAccessibility="no"
-                          />
-                          <Text style={[typography.labelSm, { color: themeColors.primary }]}>
-                            Personalizado
-                          </Text>
-                        </View>
-                      </View>
                       <Text
                         style={[typography.titleMd, { color: themeColors.textPrimary }]}
                         numberOfLines={2}
@@ -222,8 +204,7 @@ export const AssignDayWorkoutModal: React.FC<Props> = ({
                         style={[typography.metricSm, { color: themeColors.textSecondary }]}
                         numberOfLines={1}
                       >
-                        {cw.muscleGroups.join(' · ')} — {cw.exercises.length} ex · ~
-                        {cw.estimatedMinutes} min
+                        {cw.exercises.length} exercícios, {cw.estimatedMinutes} min · {cw.muscleGroups.join(', ')}
                       </Text>
                     </View>
 
@@ -272,10 +253,10 @@ export const AssignDayWorkoutModal: React.FC<Props> = ({
                 <Ionicons
                   name="add-circle-outline"
                   size={20}
-                  color={themeColors.primary}
+                  color={themeColors.textSecondary}
                   importantForAccessibility="no"
                 />
-                <Text style={[typography.labelSm, { color: themeColors.primary }]}>
+                <Text style={[typography.labelSm, { color: themeColors.textSecondary }]}>
                   Criar novo treino para {weekdayName}
                 </Text>
               </MotionPressable>
@@ -330,43 +311,11 @@ export const AssignDayWorkoutModal: React.FC<Props> = ({
                     } minutos${isSelected ? ', selecionado atualmente' : ''}`}
                   >
                     <View style={styles.cardBody}>
-                      <View style={styles.badgeRow}>
-                        <View
-                          style={[
-                            styles.badge,
-                            {
-                              backgroundColor: themeColors.surface,
-                              borderColor: themeColors.border,
-                              borderWidth: borders.thin,
-                            },
-                          ]}
-                        >
-                          <Ionicons
-                            name="layers-outline"
-                            size={12}
-                            color={themeColors.textPrimary}
-                            importantForAccessibility="no"
-                          />
-                          <Text
-                            style={[typography.labelSm, { color: themeColors.textPrimary }]}
-                          >
-                            Do app
-                          </Text>
-                        </View>
-
-                        {isOriginalForDay && (
-                          <View
-                            style={[
-                              styles.badge,
-                              { backgroundColor: themeColors.primarySoft },
-                            ]}
-                          >
-                            <Text style={[typography.labelSm, { color: themeColors.primary }]}>
-                              Padrão deste dia
-                            </Text>
-                          </View>
-                        )}
-                      </View>
+                      {isOriginalForDay && (
+                        <Text style={[typography.kicker, { color: themeColors.textSecondary }]}>
+                          Padrão deste dia
+                        </Text>
+                      )}
 
                       <Text
                         style={[typography.titleMd, { color: themeColors.textPrimary }]}
@@ -378,8 +327,7 @@ export const AssignDayWorkoutModal: React.FC<Props> = ({
                         style={[typography.metricSm, { color: themeColors.textSecondary }]}
                         numberOfLines={1}
                       >
-                        {preset.muscleGroups.join(' · ')} — {preset.exercises.length} ex · ~
-                        {preset.estimatedMinutes} min
+                        {preset.exercises.length} exercícios, {preset.estimatedMinutes} min · {preset.muscleGroups.join(', ')}
                       </Text>
                     </View>
 
@@ -421,7 +369,7 @@ export const AssignDayWorkoutModal: React.FC<Props> = ({
                 preset="card"
                 sound="click"
                 borderRadius={radii.lg}
-                onPress={() => onSelect({ kind: 'rest' }, 'Descanso e Recuperação')}
+                onPress={() => onSelect({ kind: 'rest' }, 'Descanso')}
                 contentStyle={[
                   styles.optionCard,
                   {
@@ -456,7 +404,7 @@ export const AssignDayWorkoutModal: React.FC<Props> = ({
 
                 <View style={styles.cardBody}>
                   <Text style={[typography.titleMd, { color: themeColors.textPrimary }]}>
-                    Descanso e Recuperação
+                    Descanso
                   </Text>
                   <Text style={[typography.bodyMd, { color: themeColors.textSecondary }]}>
                     Não conta como treino perdido no calendário ou sequência.
@@ -540,7 +488,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   optionCard: {
-    minHeight: 74,
+    minHeight: 76,
     padding: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -549,20 +497,6 @@ const styles = StyleSheet.create({
   cardBody: {
     flex: 1,
     gap: 4,
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radii.pill,
   },
   radioCircle: {
     width: 26,
